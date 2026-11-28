@@ -1,7 +1,7 @@
 # Coin Clash
 
 Drop your coins, line up four, win! A free, mobile-first two-player game for the web
-(and later an Android app).
+and Android.
 
 - **Board:** 7 columns × 6 rows. Two players take turns dropping a coin into a column.
   The coin falls to the lowest empty hole. Four of your coins in a row (across, up, or
@@ -53,7 +53,7 @@ To try it on your phone while developing: run `npm run dev -- --host`, then open
 - **[docs/SETUP.md](docs/SETUP.md)**: step by step, from zero to the game live on the internet.
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**: how it's built, the database, and why.
 - **[docs/ADMIN.md](docs/ADMIN.md)**: changing diamond prices, turning off the daily reward, etc.
-- **[docs/ANDROID.md](docs/ANDROID.md)**: the plan for the Android app.
+- **[docs/ANDROID.md](docs/ANDROID.md)**: install the Android test app on your phone, and how it is built.
 
 ## Project layout
 

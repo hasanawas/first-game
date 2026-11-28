@@ -1,4 +1,5 @@
 import './styles.css';
+import { isNativeApp } from './platform';
 import { route, render } from './ui/router';
 import { mountTopbar } from './ui/topbar';
 import { homeScreen, practiceScreen, nearbyScreen } from './ui/screens/home';
@@ -40,6 +41,7 @@ window.addEventListener('pointerdown', unlockAudio, { once: true });
 })();
 
 // Offline support: cache the app so practice mode works without internet.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Not needed inside the Android app: its files are already on the phone.
+if ('serviceWorker' in navigator && import.meta.env.PROD && !isNativeApp) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

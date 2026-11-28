@@ -1,0 +1,63 @@
+# Builds the Android test app (APK) for free on GitHub's servers.
+#
+# - On a pull request: the APK is attached to the run as a download ("Artifacts").
+# - On "main" (or when you press "Run workflow"): it is also published as the
+#   "Latest test APK" release, with a fixed link you can open on your phone:
+#   https://github.com/hasanawas/first-game/releases/download/apk-latest/coin-clash.apk
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to publish the release
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Build the game and copy it into the Android project
+        run: npm run android:sync
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - name: Build APK
+        working-directory: android
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../coin-clash.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coin-clash-apk
+          path: coin-clash.apk
+      - name: Publish "Latest test APK" release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest coin-clash.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Latest test APK (build ${{ github.run_number }})" \
+            --notes "Test build of Coin Clash from commit $GITHUB_SHA. On your Android phone, open this page, tap coin-clash.apk, then open the download and allow installing from your browser."

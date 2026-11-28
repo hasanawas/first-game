@@ -1,5 +1,6 @@
 // Online lobby: quick match, private rooms (code + QR), invites.
 import qrcode from 'qrcode-generator';
+import { shareBase } from '../../platform';
 import { h, toast, errorText, modal } from '../dom';
 import { go } from '../router';
 import * as api from '../../net/api';
@@ -166,7 +167,7 @@ export function roomScreen(root: HTMLElement, params: string[]) {
       const g = await api.getGame(id);
       if (!g || g.status === 'cancelled' || g.status === 'finished') return go('/room');
       if (g.status === 'active') return go(`/game/${g.id}`);
-      const link = `${location.origin}${location.pathname}#/join/${g.code}`;
+      const link = `${shareBase()}#/join/${g.code}`;
       box.innerHTML = '';
       box.append(
         h('h1', {}, 'Waiting for a friend…'),
