@@ -34,7 +34,10 @@ export class BoardView {
     });
     this.board_el.tabIndex = 0;
     window.addEventListener('resize', this.placeGhost);
+    // The board can shrink to fit the window; keep the waiting coin above the right column.
+    this.sizeWatch.observe(this.board_el);
   }
+  private sizeWatch = new ResizeObserver(() => this.placeGhost());
 
   /** (Re)draw the empty holes for the current mode's board size. */
   rebuild() {
@@ -164,6 +167,7 @@ export class BoardView {
 
   destroy() {
     clearTimeout(this.ghostTimer);
+    this.sizeWatch.disconnect();
     window.removeEventListener('resize', this.placeGhost);
   }
 }
