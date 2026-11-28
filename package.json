@@ -8,13 +8,18 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@supabase/supabase-js": "2.119.2",
     "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "typescript": "5.9.3",
     "vite": "8.4.0",
     "vitest": "5.1.2"
