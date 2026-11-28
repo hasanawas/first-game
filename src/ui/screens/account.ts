@@ -5,15 +5,18 @@ import { settings, saveSettings } from '../../settings';
 import { startMusic, stopMusic, play, vibrate } from '../../audio';
 import { levelForXp, xpForLevel } from '../../game/progress';
 import { checkDailyReward } from '../daily';
+import { bigBtn, backBtn } from './home';
+import { syncLobby } from '../lobby';
 
 export function loginScreen(root: HTMLElement) {
   if (!api.online) return go('/');
   let creating = false;
-  const user = h('input', { placeholder: 'Username', maxLength: 16, autocomplete: 'username', autocapitalize: 'off', required: true });
+  const user = h('input', { placeholder: 'Your player name', maxLength: 16, autocomplete: 'username', autocapitalize: 'off', required: true });
   const pass = h('input', { type: 'password', placeholder: 'Password', minLength: 6, autocomplete: 'current-password', required: true });
   const submit = h('button', { class: 'btn primary big', type: 'submit' }, 'Sign in');
   const title = h('h1', {}, 'Sign in');
-  const hint = h('p', { class: 'muted small', hidden: true }, 'Username: 3–16 letters, numbers or _. Password: at least 6 characters. Please remember it: there is no email reset.');
+  const face = h('div', { class: 'center', style: { fontSize: '64px' } }, '😀');
+  const hint = h('div', { class: 'note', hidden: true }, 'Name: 3 to 16 letters or numbers. Password: 6 or more. Remember your password!');
   const switcher = h('button', { class: 'btn ghost', type: 'button', onclick: () => setMode(!creating) }, 'New here? Create an account');
 
   function setMode(c: boolean) {
@@ -36,7 +39,8 @@ export function loginScreen(root: HTMLElement) {
           try {
             if (creating) await api.signUp(user.value.trim(), pass.value);
             else await api.signIn(user.value.trim(), pass.value);
-            toast(`Welcome, ${api.me()?.username}!`);
+            toast(`Welcome, ${api.me()?.username}! 👋`);
+            syncLobby();
             const back = sessionStorage.getItem('afterLogin');
             sessionStorage.removeItem('afterLogin');
             location.hash = back || '#/';
@@ -48,13 +52,14 @@ export function loginScreen(root: HTMLElement) {
           }
         },
       },
+      face,
       title,
       user,
       pass,
       hint,
       submit,
       switcher,
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => go('/') }, '← Back'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => go('/') }, '⬅ Back'),
     ),
   );
 }
@@ -88,20 +93,26 @@ export function settingsScreen(root: HTMLElement) {
         h(
           'div',
           { class: 'profile-card' },
+          h('div', { class: 'avatar' }, '😀'),
           h('b', {}, p.username),
-          h('div', {}, `Level ${level} · ${p.xp} / ${xpForLevel(level + 1)} XP`),
-          h('div', {}, `💎 ${p.diamonds} diamonds`),
-          h('div', { class: 'muted small' }, `Online: ${p.wins} wins · ${p.losses} losses · ${p.draws} draws · vs computer: ${p.ai_wins} wins`),
-          p.streak > 0 && h('div', { class: 'muted small' }, `🔥 Login streak: ${p.streak} day${p.streak === 1 ? '' : 's'}`),
+          h('div', {}, `⭐ Level ${level} · ${p.xp} / ${xpForLevel(level + 1)} XP`),
+          h(
+            'div',
+            { class: 'stat-row' },
+            h('span', { class: 'stat' }, `💎 ${p.diamonds}`),
+            h('span', { class: 'stat' }, `🏆 ${p.wins + p.ai_wins} wins`),
+            p.streak > 0 && h('span', { class: 'stat' }, `🔥 ${p.streak} day${p.streak === 1 ? '' : 's'}`),
+          ),
         ),
       toggle('sound', '🔊 Sound effects', (on) => on && play('click')),
       toggle('music', '🎵 Background music', (on) => (on ? startMusic() : stopMusic())),
       toggle('vibration', '📳 Vibration', (on) => on && vibrate(50)),
+      toggle('robotTimer', '⏱️ Timer vs Robot'),
       p
-        ? h('button', { class: 'btn', onclick: () => api.signOut().then(() => (toast('Signed out'), go('/'))) }, 'Sign out')
-        : api.online && h('button', { class: 'btn primary', onclick: () => go('/login') }, 'Sign in / Create account'),
-      h('button', { class: 'btn ghost', onclick: () => go('/') }, '← Back'),
-      h('p', { class: 'muted small center' }, 'Coin Clash v0.1'),
+        ? h('button', { class: 'btn', onclick: () => api.signOut().then(() => (syncLobby(), toast('Signed out'), go('/'))) }, 'Sign out')
+        : api.online && bigBtn('🔑', 'Sign in', 'or make a new account', 'green', () => go('/login')),
+      backBtn('/'),
+      h('p', { class: 'small center' }, 'Coin Clash v0.2'),
     ),
   );
 }

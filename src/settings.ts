@@ -3,10 +3,11 @@ export interface Settings {
   sound: boolean;
   music: boolean;
   vibration: boolean;
+  robotTimer: boolean; // 15-second move timer when playing the computer
 }
 
 const KEY = 'coinclash.settings';
-const defaults: Settings = { sound: true, music: true, vibration: true };
+const defaults: Settings = { sound: true, music: true, vibration: true, robotTimer: false };
 
 function load(): Settings {
   try {

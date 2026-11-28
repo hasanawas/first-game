@@ -39,6 +39,8 @@ Supabase gives us accounts, the database and live updates. The free plan needs n
 2. Open the file [`supabase/migrations/001_init.sql`](../supabase/migrations/001_init.sql)
    from this repository, copy **all** of it, paste it in, press **Run**.
    You should see "Success. No rows returned".
+3. Do the same for every other file in `supabase/migrations/`, in number order
+   (`002_safe_chat.sql`, ...). Each one only needs to be run once.
 
 ### 2.3 Allow sign-in with username + password
 Players sign in with a username. Behind the scenes the game turns it into a private

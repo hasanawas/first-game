@@ -1,18 +1,30 @@
-// Offline games: vs the computer, or two people sharing one phone.
-import { h, modal, toast, errorText } from '../dom';
+// Games on this phone: vs the robot, vs a bot from the online list, or two people taking turns.
+import { h, toast, errorText } from '../dom';
 import { go } from '../router';
 import { BoardView } from '../boardView';
-import { Board, Player, emptyBoard, drop, winAt, isFull, other } from '../../game/board';
+import { PlayerCards, Countdown } from '../players';
+import { showResult, setResultReward, closeResult } from '../celebrate';
+import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns } from '../../game/board';
 import { Difficulty } from '../../game/ai';
 import { askComputer } from '../../game/aiClient';
+import { botById, randomBot, LEVEL_LABEL, Bot } from '../../game/bots';
 import { play, vibrate } from '../../audio';
+import { settings } from '../../settings';
 import { me, startAiGame, claimAiWin, refreshProfile } from '../../net/api';
+import { levelForXp } from '../../game/progress';
 
+const TURN_MS = 15000;
 let firstPlayerNext: Player = 1;
 
 export function localGameScreen(root: HTMLElement, params: string[]) {
-  const mode = params[0] === 'ai' ? 'ai' : 'local';
-  const level = (['easy', 'medium', 'hard'].includes(params[1]) ? params[1] : 'easy') as Difficulty;
+  // #/play/ai/<level>  #/play/bot/<botId>  #/play/local
+  const mode: 'ai' | 'bot' | 'local' = params[0] === 'ai' ? 'ai' : params[0] === 'bot' ? 'bot' : 'local';
+  let bot: Bot | undefined = mode === 'bot' ? botById(params[1]) : undefined;
+  if (mode === 'bot' && !bot) bot = randomBot();
+  const level: Difficulty = bot?.level ?? ((['easy', 'medium', 'hard'].includes(params[1]) ? params[1] : 'easy') as Difficulty);
+  const vsComputer = mode !== 'local';
+  const useTimer = mode === 'bot' || (mode === 'ai' && settings.robotTimer);
+
   let alive = true;
   let board: Board;
   let turn: Player;
@@ -20,74 +32,103 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
   let human: Player = 1;
   let over = false;
   let sessionId: Promise<string | null> = Promise.resolve(null);
-  const score = { 1: 0, 2: 0 };
+  const score = { you: 0, them: 0 };
 
-  const names = mode === 'ai' ? { 1: 'You', 2: `Computer (${level})` } : { 1: 'Player 1', 2: 'Player 2' };
+  const p = me();
+  const youName = p ? p.username : 'You';
+  const robotFace = { easy: '🐣', medium: '🦊', hard: '🦁' }[level];
+  const them = vsComputer
+    ? { face: bot?.face ?? robotFace, name: bot ? `${bot.name} 🤖` : `${LEVEL_LABEL[level]} Robot`, sub: bot ? `Bot · Lv ${bot.lvl}` : '' }
+    : { face: '😺', name: 'Player 2', sub: '' };
+  const you = vsComputer ? { face: '😀', name: youName, sub: p ? `Lv ${levelForXp(p.xp)}` : '' } : { face: '😀', name: 'Player 1', sub: '' };
+
   const status = h('div', { class: 'status' });
-  const scoreEl = h('div', { class: 'scoreline' });
+  const hint = h('div', { class: 'hint' });
   const view = new BoardView((col) => move(col));
-  const again = h('button', { class: 'btn primary', hidden: true, onclick: () => start() }, 'Play again');
+  let cards: PlayerCards;
+  const cardsSlot = h('div');
+  const timer = new Countdown(
+    (f, s) => {
+      cards.setTimer(turn, f, s);
+      if (s <= 5 && s > 0 && turn === human) play('tick');
+    },
+    () => {
+      // Time's up: play a random coin for the slow player.
+      if (over || !alive) return;
+      const cols = validColumns(board);
+      toast('⏰ Time up! A coin was dropped for you.');
+      move(cols[Math.floor(Math.random() * cols.length)], true);
+    },
+  );
 
   root.append(
     h(
       'div',
       { class: 'game' },
-      scoreEl,
+      cardsSlot,
       status,
       view.el,
-      h(
-        'div',
-        { class: 'game-actions' },
-        h('button', { class: 'btn ghost', onclick: () => go(mode === 'ai' ? '/practice' : '/nearby') }, '← Leave'),
-        again,
-      ),
+      hint,
+      h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: () => go(mode === 'local' ? '/nearby' : mode === 'bot' ? '/online' : '/practice') }, '⬅ Leave')),
     ),
   );
 
-  function label(p: Player) {
-    return mode === 'ai' ? names[p === human ? 1 : 2] : names[p];
+  function drawCards() {
+    const youCoin = human;
+    cards = new PlayerCards({ ...you, coin: youCoin }, { ...them, coin: other(youCoin) });
+    cards.setMiddle(`${score.you} : ${score.them}`, 'score');
+    cardsSlot.replaceChildren(cards.el);
+  }
+
+  function label(pl: Player) {
+    if (!vsComputer) return pl === 1 ? "Player 1's" : "Player 2's";
+    return pl === human ? 'Your' : `${bot ? bot.name : 'Robot'}'s`;
   }
 
   function drawStatus(text?: string) {
-    scoreEl.innerHTML = '';
-    scoreEl.append(
-      h('span', {}, h('i', { class: `dot p${human}` }), `${label(human)} ${score[human]}`),
-      h('span', { class: 'vs' }, 'vs'),
-      h('span', {}, `${score[other(human)]} ${label(other(human))}`, h('i', { class: `dot p${other(human)}` })),
-    );
-    status.textContent = text ?? (mode === 'ai' && turn !== human ? 'Computer is thinking…' : (label(turn) === 'You' ? 'Your turn' : `${label(turn)}'s turn`));
+    status.textContent = text ?? (vsComputer && turn !== human ? `${bot ? bot.name : 'Robot'} is thinking… 🤔` : `${label(turn)} turn!`);
     status.dataset.turn = String(turn);
+    status.classList.remove('pulse');
+    void status.offsetWidth;
+    status.classList.add('pulse');
+    hint.textContent = !over && (!vsComputer || turn === human) && moves.length < 2 ? '👆 Tap a column to drop your coin' : '';
   }
 
   function start() {
+    closeResult();
     board = emptyBoard();
     moves = [];
     over = false;
-    again.hidden = true;
     // Take turns going first each round.
     const first = firstPlayerNext;
     firstPlayerNext = other(first);
     turn = 1;
-    human = mode === 'ai' ? first : 1;
+    human = vsComputer ? first : 1;
+    drawCards();
     view.reset();
-    if (mode === 'ai' && me()) sessionId = startAiGame(level, human).catch(() => null);
+    if (vsComputer && me()) sessionId = startAiGame(level, human).catch(() => null);
     next();
   }
 
   function next() {
     drawStatus();
-    const humanTurn = mode === 'local' || turn === human;
+    cards.setActive(turn);
+    const humanTurn = !vsComputer || turn === human;
     view.setEnabled(humanTurn, turn);
+    if (useTimer && humanTurn) timer.start(TURN_MS);
+    else timer.stop();
     if (!humanTurn) {
-      askComputer(board, turn, level).then((col) => {
+      const minMs = mode === 'bot' ? 700 + Math.random() * 1400 : 500;
+      askComputer(board, turn, level, minMs).then((col) => {
         if (alive && !over) move(col, true);
       });
     }
   }
 
-  function move(col: number, byComputer = false) {
+  function move(col: number, forced = false) {
     if (over) return;
-    if (mode === 'ai' && !byComputer && turn !== human) return;
+    if (vsComputer && !forced && turn !== human) return;
+    timer.stop();
     const res = drop(board, col, turn);
     board = res.board;
     moves.push(col);
@@ -95,49 +136,70 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
     play('drop');
     vibrate(15);
     const win = winAt(board, res.row, col);
-    if (win) return finish(win.winner, win.cells);
-    if (isFull(board)) return finish(0, []);
+    if (win) return void finish(win.winner, win.cells);
+    if (isFull(board)) return void finish(0, []);
     turn = other(turn);
     next();
   }
 
   async function finish(winner: 0 | Player, cells: number[]) {
     over = true;
+    timer.stop();
     view.setEnabled(false);
-    again.hidden = false;
-    if (winner === 0) {
-      drawStatus("It's a draw!");
-      play('draw');
-      return;
+    cards.setActive(null);
+    hint.textContent = '';
+    if (winner !== 0) view.highlight(cells);
+    const youWon = vsComputer ? winner === human : winner !== 0;
+    if (winner !== 0) {
+      // "you" is the left card: you vs the computer, or Player 1 on a shared phone.
+      if (winner === human) score.you++;
+      else score.them++;
     }
-    score[winner]++;
-    view.highlight(cells);
-    const youWon = mode === 'local' || winner === human;
-    drawStatus(mode === 'ai' ? (youWon ? 'You win! 🎉' : 'Computer wins') : `${label(winner)} wins! 🎉`);
-    play(youWon ? 'win' : 'lose');
+    cards.setMiddle(`${score.you} : ${score.them}`, 'score');
+    drawStatus(winner === 0 ? "It's a draw!" : vsComputer ? (youWon ? 'You win! 🎉' : `${bot ? bot.name : 'Robot'} wins`) : `Player ${winner} wins! 🎉`);
+    play(winner === 0 ? 'draw' : youWon ? 'win' : 'lose');
     vibrate(youWon ? [40, 60, 40, 60, 120] : 200);
 
-    if (mode === 'ai' && youWon && me()) {
-      try {
-        const sid = await sessionId;
-        if (!sid) return;
-        const r = await claimAiWin(sid, moves);
-        await refreshProfile();
-        if (r.reward > 0) {
-          play('coins');
-          toast(`+${r.reward} 💎 earned!`);
-        } else if (r.capped) toast('Daily diamond limit from practice reached. Come back tomorrow!');
-      } catch (e) {
-        toast(errorText(e));
-      }
-    } else if (mode === 'ai' && youWon && !me()) {
-      const pick = await modal('Nice win!', 'Create a free account to earn diamonds 💎 and climb the leaderboard.', ['Sign in', 'Not now']);
-      if (pick === 0) go('/login');
+    let earning: Promise<void> = Promise.resolve();
+    if (vsComputer && youWon && me()) {
+      earning = (async () => {
+        try {
+          const sid = await sessionId;
+          if (!sid) return;
+          const r = await claimAiWin(sid, moves);
+          await refreshProfile();
+          if (r.reward > 0) {
+            play('coins');
+            setResultReward(`+${r.reward} 💎`);
+          } else if (r.capped) setResultReward('Daily 💎 limit reached');
+        } catch (e) {
+          toast(errorText(e));
+        }
+      })();
     }
+
+    await new Promise((r) => setTimeout(r, 900));
+    if (!alive) return;
+    const res = await showResult(
+      winner === 0
+        ? { emoji: '🤝', title: 'Draw!', text: 'So close! Try again?' }
+        : vsComputer
+          ? youWon
+            ? { emoji: '🏆', title: 'You win!', text: me() ? 'Great playing!' : 'Sign in to collect 💎 diamonds.', win: true }
+            : { emoji: '😅', title: 'Oh no!', text: `${bot ? bot.name : 'The robot'} got 4 in a row.`, again: 'Try again' }
+          : { emoji: '🏆', title: `${winner === 1 ? 'Player 1' : 'Player 2'} wins!`, win: true },
+    );
+    void earning;
+    if (!alive) return;
+    if (res === 'again') start();
+    else go('/');
   }
 
   start();
   return () => {
     alive = false;
+    timer.stop();
+    view.destroy();
+    closeResult();
   };
 }

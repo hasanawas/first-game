@@ -61,7 +61,7 @@ export interface ChatMessage {
   id: number;
   game_id: string;
   user_id: string;
-  kind: 'text' | 'emoji';
+  kind: 'text' | 'emoji' | 'phrase';
   body: string;
   created_at: string;
 }
@@ -220,7 +220,7 @@ export function watchGame(id: string, onGame: (g: Game) => void, onChat: (m: Cha
   };
 }
 
-export async function sendChat(gameId: string, body: string, kind: 'text' | 'emoji' = 'text') {
+export async function sendChat(gameId: string, body: string, kind: 'text' | 'emoji') {
   const { error } = await client().from('game_messages').insert({ game_id: gameId, body: body.slice(0, 200), kind });
   if (error) throw new Error(friendly(error.message));
 }
@@ -257,4 +257,72 @@ export async function economy(): Promise<{ pvp_entry: number; pvp_prize: number;
   if (!sb) return fallback;
   const { data } = await sb.from('app_config').select('value').eq('key', 'economy').maybeSingle();
   return (data?.value as any) ?? fallback;
+}
+
+// ---------------- Player search & lobby ----------------
+export interface PlayerHit {
+  id: string;
+  username: string;
+  xp: number;
+  wins: number;
+}
+
+/** Players whose name starts with (or contains) the text typed so far. */
+export async function searchPlayers(text: string): Promise<PlayerHit[]> {
+  const q = text.trim().replace(/[%_\\]/g, '');
+  if (!q) return [];
+  const { data, error } = await client()
+    .from('profiles')
+    .select('id, username, xp, wins')
+    .ilike('username', `%${q}%`)
+    .neq('id', myId() ?? '')
+    .order('xp', { ascending: false })
+    .limit(12);
+  if (error) throw new Error(friendly(error.message));
+  const hits = (data as PlayerHit[] | null) ?? [];
+  const lower = q.toLowerCase();
+  // Names that start with the text come first.
+  return hits.sort((a, b) => Number(!a.username.toLowerCase().startsWith(lower)) - Number(!b.username.toLowerCase().startsWith(lower)));
+}
+
+export interface LobbyPlayer {
+  id: string;
+  username: string;
+  xp: number;
+}
+export interface LobbyInvite {
+  from: LobbyPlayer;
+  to: string;
+  code: string;
+  gameId: string;
+}
+
+/**
+ * Join the online lobby: see who is online right now (Supabase Realtime presence)
+ * and send or receive game invites instantly. Returns functions to invite and to leave.
+ */
+export function joinLobby(onPlayers: (list: LobbyPlayer[]) => void, onInvite: (inv: LobbyInvite) => void) {
+  const p = me();
+  const ch = client().channel('lobby', { config: { presence: { key: p?.id ?? 'guest' } } });
+  ch.on('presence', { event: 'sync' }, () => {
+    const state = ch.presenceState<LobbyPlayer>();
+    const seen = new Map<string, LobbyPlayer>();
+    for (const metas of Object.values(state)) for (const m of metas) if (m.id && m.id !== p?.id) seen.set(m.id, { id: m.id, username: m.username, xp: m.xp });
+    onPlayers([...seen.values()]);
+  });
+  ch.on('broadcast', { event: 'invite' }, ({ payload }) => {
+    if (payload?.to === p?.id) onInvite(payload as LobbyInvite);
+  });
+  ch.subscribe((status) => {
+    if (status === 'SUBSCRIBED' && p) ch.track({ id: p.id, username: p.username, xp: p.xp });
+  });
+  return {
+    invite: (to: string, game: Game) => {
+      if (!p) return;
+      ch.send({ type: 'broadcast', event: 'invite', payload: { from: { id: p.id, username: p.username, xp: p.xp }, to, code: game.code, gameId: game.id } });
+    },
+    leave: () => {
+      client().removeChannel(ch);
+    },
+  };
 }
