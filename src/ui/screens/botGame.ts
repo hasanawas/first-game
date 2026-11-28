@@ -2,7 +2,7 @@
 // It looks and plays like a normal online game: same entry fee and prize (settled
 // on the server), the same 20-second timer, natural thinking time and the odd emoji.
 import { h, toast, errorText, modal } from '../dom';
-import { go } from '../router';
+import { go, setLeaveGuard } from '../router';
 import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
 import { PlayerCards, Countdown } from '../players';
@@ -298,6 +298,8 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     go('/online');
   }
 
+  // Tapping the bottom bar mid-game asks first; leaving still counts as a loss.
+  setLeaveGuard(async () => over || (await modal('Leave the game? 😮', `If you leave now, ${bot.name} wins the ${prize} 💎.`, ['Keep playing', 'Leave'])) === 1);
   start();
   return () => {
     // Leaving the screen mid-game counts as leaving the match.

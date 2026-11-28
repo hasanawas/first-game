@@ -2,6 +2,7 @@ import './styles.css';
 import { isNativeApp } from './platform';
 import { route, render } from './ui/router';
 import { startFitting } from './ui/fit';
+import { mountTabbar } from './ui/tabbar';
 import { mountTopbar } from './ui/topbar';
 import { homeScreen, practiceScreen, nearbyScreen } from './ui/screens/home';
 import { localGameScreen } from './ui/screens/localGame';
@@ -66,6 +67,7 @@ const splashDone = new Promise<void>((resolve) => {
 
 (async () => {
   mountTopbar(document.getElementById('topbar')!);
+  mountTabbar(document.getElementById('tabbar')!);
   // Find out who is signed in first (usually instant), so links to online screens
   // don't bounce to the sign-in page. Never wait more than 2.5 s (slow internet).
   await Promise.race([initAuth().catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);

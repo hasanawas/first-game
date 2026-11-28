@@ -3,7 +3,6 @@ import { go } from '../router';
 import { me, online } from '../../net/api';
 import { LEVEL_STARS } from '../../game/bots';
 import { Mascot } from '../mascot';
-import { showGuide } from '../guide';
 import { MODES, Mode } from '../../game/board';
 import { settings, saveSettings } from '../../settings';
 
@@ -99,8 +98,6 @@ export function homeScreen(root: HTMLElement) {
   const talk = () => buddy.say(lines[n++ % lines.length], 0);
   const pill = (icon: string, label: string, path: string, disabled = false) =>
     h('button', { class: 'pill', disabled, onclick: () => go(path) }, h('span', { class: 'pill-ico' }, icon), label);
-  const tab = (icon: string, label: string, onclick: () => void, on = false) =>
-    h('button', { class: `tab-btn ${on ? 'on' : ''}`, onclick }, h('span', {}, icon), label);
 
   root.append(
     h(
@@ -113,16 +110,6 @@ export function homeScreen(root: HTMLElement) {
         h('div', { class: 'section-title' }, '— CHOOSE YOUR GAME —'),
         modeTickets(() => buddy.say(`${settings.mode} in a row! Now pick who to play 👇`, 0)),
         h('div', { class: 'pills' }, pill('🤖', 'Robot', '/practice'), pill('👫', 'Friend', '/nearby'), pill('🌍', 'Online', '/online/go', !online)),
-      ),
-      h(
-        'nav',
-        { class: 'tabbar' },
-        tab('🏠', 'Home', () => go('/'), true),
-        tab('🪙', 'Coins', () => go('/coins')),
-        tab('🏆', 'Top', () => go('/leaders')),
-        tab('👥', 'Friends', () => go('/friends')),
-        tab('📖', 'How to', () => showGuide()),
-        tab('⚙️', 'Settings', () => go('/settings')),
       ),
     ),
   );

@@ -1,7 +1,7 @@
 // Game invites with the computer players, working like invites between people:
 // you send a request and wait, and they may say yes or no. After you sign in,
 // they sometimes invite you to a game too.
-import { h, modal } from './dom';
+import { h, toast } from './dom';
 import { go } from './router';
 import { play, vibrate } from '../audio';
 import { botsOnlineNow, botFriends, Bot, OnlineBot } from '../game/bots';
@@ -65,6 +65,65 @@ export async function playBot(b: Bot) {
   if (await inviteBot(b)) go(`/match/${b.id}`);
 }
 
+/**
+ * "X wants to play!" with a short countdown, like a real person who only waits a few
+ * seconds. If you don't answer in time (or come back to the app later) it is gone,
+ * and now and then they give up a bit early. Resolves true if you joined in time.
+ */
+function incomingRequest(from: OnlineBot): Promise<boolean> {
+  const limit = 12000 + Math.random() * 8000; // how long they wait: 12-20 seconds
+  const giveUp = Math.random() < 0.2 ? 5000 + Math.random() * 5000 : Infinity; // sometimes they cancel early
+  const ends = Date.now() + Math.min(limit, giveUp);
+  play('chat');
+  vibrate([60, 40, 60]);
+  return new Promise((resolve) => {
+    const bar = h('i');
+    const secs = h('span', { class: 'req-secs' });
+    const finish = (joined: boolean, note?: string) => {
+      clearInterval(timer);
+      wrap.remove();
+      if (note) toast(note);
+      resolve(joined);
+    };
+    const accept = () => {
+      // Check the clock, not just the timer: if the phone was asleep, they stopped waiting long ago.
+      if (Date.now() > ends) return finish(false, `${from.name} isn't waiting any more.`);
+      finish(true);
+    };
+    const wrap = h(
+      'div',
+      { class: 'modal-wrap play-request' },
+      h(
+        'div',
+        { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
+        h('h2', {}, `${from.name} wants to play! 🎮`),
+        h('div', { class: 'pcard-full' }, h('div', { class: 'pc-face' }, from.face), h('p', {}, `Level ${from.lvl} · ${settings.mode} in a row. Join their game? It uses your normal online entry.`)),
+        h('div', { class: 'req-timer' }, h('span', { class: 'req-track' }, bar), secs),
+        h(
+          'div',
+          { class: 'modal-buttons' },
+          h('button', { class: 'btn primary', onclick: accept }, 'Play!'),
+          h('button', { class: 'btn', onclick: () => finish(false) }, 'No thanks'),
+        ),
+      ),
+    );
+    const total = ends - Date.now();
+    const shownLimit = limit; // the bar always counts down from their full wait
+    const tick = () => {
+      const left = ends - Date.now();
+      if (left <= 0) {
+        return finish(false, giveUp < limit ? `${from.name} cancelled the request.` : `${from.name} stopped waiting.`);
+      }
+      const visibleLeft = left + (shownLimit - total);
+      bar.style.width = `${Math.max(0, (visibleLeft / shownLimit) * 100)}%`;
+      secs.textContent = `${Math.ceil(visibleLeft / 1000)}s`;
+    };
+    const timer = window.setInterval(tick, 200);
+    tick();
+    document.body.append(wrap);
+  });
+}
+
 let started = false;
 let shown = 0;
 
@@ -75,6 +134,8 @@ export function startBotInvites() {
   const schedule = (ms: number) => setTimeout(tryInvite, ms);
   async function tryInvite() {
     if (shown >= 3) return;
+    // Nobody sends you a request while the app is in the background.
+    if (document.hidden) return void schedule(30000 + Math.random() * 30000);
     if (!api.me()) return void schedule(60000);
     const path = location.hash.replace(/^#/, '') || '/';
     const free = ['/', '/online', '/friends', '/leaders', '/coins'].includes(path) && !document.querySelector('.modal-wrap, .guide-wrap, .result-wrap');
@@ -87,10 +148,7 @@ export function startBotInvites() {
     const from = list[Math.floor(Math.random() * list.length)];
     if (!from) return void schedule(60000);
     shown++;
-    play('chat');
-    vibrate([60, 40, 60]);
-    const i = await modal(`${from.name} wants to play! 🎮`, h('div', { class: 'pcard-full' }, h('div', { class: 'pc-face' }, from.face), h('p', {}, `Level ${from.lvl} · ${settings.mode} in a row. Join their game? It uses your normal online entry.`)), ['Play!', 'No thanks']);
-    if (i === 0) go(`/match/${from.id}`);
+    if (await incomingRequest(from)) go(`/match/${from.id}`);
     schedule(180000 + Math.random() * 240000);
   }
   schedule(25000 + Math.random() * 60000);

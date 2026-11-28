@@ -3,7 +3,7 @@
 import { faceFor } from '../../game/bots';
 import { resultFriend } from '../profile';
 import { h, toast, errorText, modal } from '../dom';
-import { go } from '../router';
+import { go, setLeaveGuard } from '../router';
 import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
 import { PlayerCards, Countdown } from '../players';
@@ -223,6 +223,15 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     }
     go('/');
   }
+
+  // Tapping the bottom bar mid-game asks first, and leaving gives up the game.
+  setLeaveGuard(async () => {
+    if (game?.status !== 'active') return true;
+    const i = await modal('Leave the game? 😮', `If you leave now, the other player wins the ${game.prize} 💎.`, ['Keep playing', 'Leave']);
+    if (i !== 1) return false;
+    await api.forfeit(game.id).catch(() => {});
+    return true;
+  });
 
   const backup = window.setInterval(async () => {
     const g = await api.getGame(id).catch(() => null);
