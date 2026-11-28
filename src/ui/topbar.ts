@@ -8,7 +8,12 @@ export function mountTopbar(el: HTMLElement) {
     const p = me();
     el.innerHTML = '';
     el.append(
-      h('button', { class: 'logo', onclick: () => go('/'), 'aria-label': 'Home' }, h('span', { class: 'logo-coin p1' }), h('span', { class: 'logo-coin p2' }), 'Coin Clash'),
+      h(
+        'button',
+        { class: 'logo', onclick: () => go('/'), 'aria-label': 'Coin Clash home' },
+        h('img', { class: 'logo-mark', src: './icon.svg', alt: '' }),
+        h('span', { class: 'logo-word' }, h('span', { class: 'w1' }, 'Coin'), h('span', { class: 'w2' }, 'Clash')),
+      ),
       p
         ? h(
             'button',

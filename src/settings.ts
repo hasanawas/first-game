@@ -3,7 +3,7 @@ export interface Settings {
   sound: boolean;
   music: boolean;
   vibration: boolean;
-  robotTimer: boolean; // 15-second move timer when playing the computer
+  robotTimer: boolean; // 20-second move timer when playing the computer
 }
 
 const KEY = 'coinclash.settings';

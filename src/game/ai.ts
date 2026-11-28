@@ -1,17 +1,17 @@
 // Computer opponent. Three levels:
 //  - easy:   mostly random, sometimes notices a win or a block.
 //  - medium: looks 4 moves ahead, occasionally makes a casual move.
-//  - hard:   looks as far ahead as it can in ~0.7s (usually 8-10 moves) with alpha-beta search.
+//  - hard:   looks as far ahead as it can in ~0.8s with alpha-beta search.
 //
 // "Looking ahead" = minimax: try every move, assume the opponent replies with their best move,
 // and so on, then score the final positions with a simple heuristic.
 
-import { Board, COLS, ROWS, Player, idx, dropRow, validColumns, winAt, other } from './board';
+import { Board, COLS, ROWS, WIN, Player, idx, dropRow, validColumns, winAt, other } from './board';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
 // Try middle columns first: they are usually better, which makes alpha-beta prune much more.
-const ORDER = [3, 2, 4, 1, 5, 0, 6];
+const ORDER = Array.from({ length: COLS }, (_, i) => i).sort((a, b) => Math.abs(a - (COLS - 1) / 2) - Math.abs(b - (COLS - 1) / 2));
 const WIN_SCORE = 1_000_000;
 
 type Rng = () => number;
@@ -27,39 +27,46 @@ function immediateWin(board: Board, player: Player): number {
   return -1;
 }
 
-function scoreWindow(a: number, b: number, c: number, d: number, me: Player): number {
-  let mine = 0, theirs = 0;
-  for (const v of [a, b, c, d]) {
-    if (v === me) mine++;
-    else if (v !== 0) theirs++;
-  }
-  if (mine && theirs) return 0;
-  if (mine === 3) return 50;
-  if (mine === 2) return 8;
-  if (theirs === 3) return -55;
-  if (theirs === 2) return -8;
-  return 0;
-}
+// Points for a run of WIN cells, depending on how many coins each player has in it.
+const MINE = [0, 1, 4, 12, 60, 0];
+const THEIRS = [0, 1, 4, 14, 70, 0];
+const LINES: number[][] = (() => {
+  const out: number[][] = [];
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      for (const [dr, dc] of dirs) {
+        const er = r + dr * (WIN - 1);
+        const ec = c + dc * (WIN - 1);
+        if (er < 0 || er >= ROWS || ec < 0 || ec >= COLS) continue;
+        const line: number[] = [];
+        for (let k = 0; k < WIN; k++) line.push(idx(r + dr * k, c + dc * k));
+        out.push(line);
+      }
+  return out;
+})();
+const MID = COLS >> 1;
 
 /** Heuristic value of a position from `me`'s point of view. */
 export function evaluate(board: Board, me: Player): number {
   let s = 0;
   for (let r = 0; r < ROWS; r++) {
-    const v = board[idx(r, 3)];
-    if (v === me) s += 6;
-    else if (v !== 0) s -= 6;
-  }
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (c + 3 < COLS)
-        s += scoreWindow(board[idx(r, c)], board[idx(r, c + 1)], board[idx(r, c + 2)], board[idx(r, c + 3)], me);
-      if (r + 3 < ROWS)
-        s += scoreWindow(board[idx(r, c)], board[idx(r + 1, c)], board[idx(r + 2, c)], board[idx(r + 3, c)], me);
-      if (r + 3 < ROWS && c + 3 < COLS)
-        s += scoreWindow(board[idx(r, c)], board[idx(r + 1, c + 1)], board[idx(r + 2, c + 2)], board[idx(r + 3, c + 3)], me);
-      if (r + 3 < ROWS && c - 3 >= 0)
-        s += scoreWindow(board[idx(r, c)], board[idx(r + 1, c - 1)], board[idx(r + 2, c - 2)], board[idx(r + 3, c - 3)], me);
+    for (let c = MID - 1; c <= MID + 1; c++) {
+      const v = board[idx(r, c)];
+      const w = c === MID ? 4 : 2;
+      if (v === me) s += w;
+      else if (v !== 0) s -= w;
     }
+  }
+  for (const line of LINES) {
+    let mine = 0, theirs = 0;
+    for (const i of line) {
+      const v = board[i];
+      if (v === me) mine++;
+      else if (v !== 0) theirs++;
+    }
+    if (mine && theirs) continue;
+    s += MINE[mine] - THEIRS[theirs];
   }
   return s;
 }
@@ -138,7 +145,7 @@ function bestMove(board: Board, player: Player, maxDepth: number, timeMs: number
 }
 
 /** Pick a column for `player`. `rng` is injectable so tests are repeatable. */
-export function chooseMove(board: Board, player: Player, level: Difficulty, rng: Rng = Math.random): number {
+export function chooseMove(board: Board, player: Player, level: Difficulty, rng: Rng = Math.random, hardMs = 800): number {
   const valid = validColumns(board);
   if (valid.length === 0) throw new Error('No moves left');
   const work = board.slice();
@@ -161,5 +168,5 @@ export function chooseMove(board: Board, player: Player, level: Difficulty, rng:
     return bestMove(work, player, 4, 300);
   }
 
-  return bestMove(work, player, 42, 700);
+  return bestMove(work, player, ROWS * COLS, hardMs);
 }

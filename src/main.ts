@@ -9,7 +9,9 @@ import { onlineGameScreen } from './ui/screens/onlineGame';
 import { botGameScreen } from './ui/screens/botGame';
 import { leadersScreen, friendsScreen } from './ui/screens/social';
 import { loginScreen, settingsScreen } from './ui/screens/account';
-import { initAuth } from './net/api';
+import { coinsScreen, watchLevelUps } from './ui/screens/coins';
+import { applyCoinConfig } from './game/coins';
+import { initAuth, coinConfig } from './net/api';
 import { unlockAudio, play } from './audio';
 import { checkDailyReward } from './ui/daily';
 import { syncLobby } from './ui/lobby';
@@ -27,6 +29,7 @@ route('leaders', leadersScreen);
 route('friends', friendsScreen);
 route('login', loginScreen);
 route('settings', settingsScreen);
+route('coins', coinsScreen);
 
 // Sound can only start after the first touch (browser rule).
 window.addEventListener('pointerdown', unlockAudio, { once: true });
@@ -41,6 +44,8 @@ document.addEventListener('pointerdown', (e) => {
   // don't bounce to the sign-in page. Never wait more than 2.5 s (slow internet).
   await Promise.race([initAuth().catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
   render();
+  watchLevelUps();
+  coinConfig().then(applyCoinConfig).catch(() => {});
   syncLobby();
   checkDailyReward();
 })();

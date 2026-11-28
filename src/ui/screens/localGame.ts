@@ -12,8 +12,9 @@ import { play, vibrate } from '../../audio';
 import { settings } from '../../settings';
 import { me, startAiGame, claimAiWin, refreshProfile } from '../../net/api';
 import { levelForXp } from '../../game/progress';
+import { boardLooks } from '../../game/coins';
 
-const TURN_MS = 15000;
+const TURN_MS = 20000;
 let firstPlayerNext: Player = 1;
 
 export function localGameScreen(root: HTMLElement, params: string[]) {
@@ -66,7 +67,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
       { class: 'game' },
       cardsSlot,
       status,
-      view.el,
+      h('div', { class: 'board-area' }, view.el),
       hint,
       h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: () => go(mode === 'local' ? '/nearby' : '/practice') }, '⬅ Leave')),
     ),
@@ -74,7 +75,11 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
 
   function drawCards() {
     const youCoin = human;
-    cards = new PlayerCards({ ...you, coin: youCoin }, { ...them, coin: other(youCoin) });
+    // Your own coin design; the robot and "Player 2" use the classic coins.
+    const mine = me()?.coin_design ?? 'classic';
+    const looks = youCoin === 1 ? boardLooks(mine, 'classic') : boardLooks('classic', mine);
+    view.setLooks(looks);
+    cards = new PlayerCards({ ...you, coin: youCoin, look: looks[youCoin] }, { ...them, coin: other(youCoin), look: looks[other(youCoin)] });
     cards.setMiddle(`${score.you} : ${score.them}`, 'score');
     cardsSlot.replaceChildren(cards.el);
   }
@@ -185,7 +190,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
         : vsComputer
           ? youWon
             ? { emoji: '🏆', title: 'You win!', text: me() ? 'Great playing!' : 'Sign in to collect 💎 diamonds.', win: true }
-            : { emoji: '😅', title: 'Oh no!', text: `${bot ? bot.name : 'The robot'} got 4 in a row.`, again: 'Try again' }
+            : { emoji: '😅', title: 'Oh no!', text: `${bot ? bot.name : 'The robot'} got 5 in a row.`, again: 'Try again' }
           : { emoji: '🏆', title: `${winner === 1 ? 'Player 1' : 'Player 2'} wins!`, win: true },
     );
     void earning;

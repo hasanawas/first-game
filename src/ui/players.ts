@@ -6,6 +6,7 @@ export interface PlayerInfo {
   face: string;
   name: string;
   sub?: string;
+  look?: string; // coin design shown on the card (see boardLooks)
 }
 
 export class PlayerCards {
@@ -23,7 +24,7 @@ export class PlayerCards {
         'div',
         { class: 'pcard' },
         secs,
-        h('div', { class: 'face' }, p.face, h('span', { class: `mini coin-dot`, style: { background: `var(--p${p.coin})` } })),
+        h('div', { class: 'face' }, p.face, h('span', { class: `mini coin-face d-${p.look ?? (p.coin === 1 ? 'red' : 'yellow')}` })),
         h('span', { class: 'pname' }, p.name),
         sub,
       );
@@ -73,7 +74,7 @@ export class PlayerCards {
 /** Simple countdown that calls back every 200 ms and once when time is up. */
 export class Countdown {
   private end = 0;
-  private total = 15000;
+  private total = 20000;
   private timer: number | undefined;
   private fired = false;
   constructor(private onTick: (fraction: number, secs: number) => void, private onEnd: () => void) {}

@@ -10,21 +10,22 @@ export interface Bot {
   wins: number;
   chatty: number; // 0..1 how often they send an emoji or phrase
   speed: number; // thinking-time multiplier (0.7 fast .. 1.5 slow)
+  coin: string; // coin design they play with (see coins.ts)
 }
 
 export const BOTS: Bot[] = [
-  { id: 'p-mia', name: 'MiaStar', level: 'easy', lvl: 2, wins: 6, chatty: 0.5, speed: 1.2 },
-  { id: 'p-leo', name: 'Leo_07', level: 'easy', lvl: 3, wins: 11, chatty: 0.3, speed: 0.9 },
-  { id: 'p-zara', name: 'zara21', level: 'easy', lvl: 4, wins: 17, chatty: 0.6, speed: 1.1 },
-  { id: 'p-ravi', name: 'RaviKing', level: 'easy', lvl: 5, wins: 23, chatty: 0.2, speed: 0.8 },
-  { id: 'p-nila', name: 'Nila_x', level: 'medium', lvl: 6, wins: 34, chatty: 0.4, speed: 1.3 },
-  { id: 'p-sam', name: 'SuperSam', level: 'medium', lvl: 7, wins: 41, chatty: 0.5, speed: 1.0 },
-  { id: 'p-ayaan', name: 'Ayaan99', level: 'medium', lvl: 9, wins: 58, chatty: 0.25, speed: 1.2 },
-  { id: 'p-lily', name: 'lilyplays', level: 'medium', lvl: 10, wins: 66, chatty: 0.6, speed: 0.9 },
-  { id: 'p-kavi', name: 'Kavi_Pro', level: 'hard', lvl: 13, wins: 97, chatty: 0.2, speed: 1.1 },
-  { id: 'p-ethan', name: 'EthanG', level: 'hard', lvl: 15, wins: 124, chatty: 0.35, speed: 1.4 },
-  { id: 'p-amara', name: 'AmaraQueen', level: 'hard', lvl: 18, wins: 160, chatty: 0.45, speed: 1.0 },
-  { id: 'p-dino', name: 'DinoMaster', level: 'hard', lvl: 22, wins: 213, chatty: 0.15, speed: 1.3 },
+  { id: 'p-mia', coin: 'heart', name: 'MiaStar', level: 'easy', lvl: 2, wins: 6, chatty: 0.5, speed: 1.2 },
+  { id: 'p-leo', coin: 'classic', name: 'Leo_07', level: 'easy', lvl: 3, wins: 11, chatty: 0.3, speed: 0.9 },
+  { id: 'p-zara', coin: 'bubble', name: 'zara21', level: 'easy', lvl: 4, wins: 17, chatty: 0.6, speed: 1.1 },
+  { id: 'p-ravi', coin: 'star', name: 'RaviKing', level: 'easy', lvl: 5, wins: 23, chatty: 0.2, speed: 0.8 },
+  { id: 'p-nila', coin: 'flower', name: 'Nila_x', level: 'medium', lvl: 6, wins: 34, chatty: 0.4, speed: 1.3 },
+  { id: 'p-sam', coin: 'candy', name: 'SuperSam', level: 'medium', lvl: 7, wins: 41, chatty: 0.5, speed: 1.0 },
+  { id: 'p-ayaan', coin: 'silver', name: 'Ayaan99', level: 'medium', lvl: 9, wins: 58, chatty: 0.25, speed: 1.2 },
+  { id: 'p-lily', coin: 'heart', name: 'lilyplays', level: 'medium', lvl: 10, wins: 66, chatty: 0.6, speed: 0.9 },
+  { id: 'p-kavi', coin: 'gold', name: 'Kavi_Pro', level: 'hard', lvl: 13, wins: 97, chatty: 0.2, speed: 1.1 },
+  { id: 'p-ethan', coin: 'ocean', name: 'EthanG', level: 'hard', lvl: 15, wins: 124, chatty: 0.35, speed: 1.4 },
+  { id: 'p-amara', coin: 'platinum', name: 'AmaraQueen', level: 'hard', lvl: 18, wins: 160, chatty: 0.45, speed: 1.0 },
+  { id: 'p-dino', coin: 'galaxy', name: 'DinoMaster', level: 'hard', lvl: 22, wins: 213, chatty: 0.15, speed: 1.3 },
 ];
 
 export const botById = (id: string) => BOTS.find((b) => b.id === id);

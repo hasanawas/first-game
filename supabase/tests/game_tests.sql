@@ -54,22 +54,23 @@ end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select pg_temp.check((select count(*) from games) = 0, 'carol sees no games');
 
-\echo '- four in a row wins and pays the prize'
+\echo '- five in a row wins and pays the prize'
 do $$
 declare g games; i int;
 begin
   perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
   g := my_current_game();
-  -- Alice: 0,1,2,3 on the bottom row. Bob: stacks on top.
-  for i in 0..3 loop
+  -- Alice: 0,1,2,3,4 on the bottom row. Bob: stacks on top.
+  for i in 0..4 loop
     perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
     g := make_move(g.id, i);
     exit when g.status = 'finished';
     perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
     g := make_move(g.id, i);
   end loop;
-  perform pg_temp.check(g.status = 'finished' and g.winner = 1 and g.end_reason = 'four', 'alice wins');
-  perform pg_temp.check(array_length(g.win_cells, 1) = 4, 'win cells returned');
+  perform pg_temp.check(g.status = 'finished' and g.winner = 1 and g.end_reason = 'five', 'alice wins');
+  perform pg_temp.check(array_length(g.win_cells, 1) = 5, 'win cells returned');
+  perform pg_temp.check(array_length(g.board, 1) = 63, 'board is 9 x 7');
 end $$;
 select pg_temp.check((select diamonds from profiles where username = 'Alice') = 60, 'winner got 20');
 select pg_temp.check((select diamonds from profiles where username = 'bob_99') = 40, 'loser keeps 40');
@@ -125,7 +126,7 @@ begin
   perform pg_temp.check(array_length(g.moves, 1) = 1 and g.turn = 2, 'auto move played for Alice');
   perform pg_temp.check(g.timeouts[1] = 1, 'timeout counted');
   for i in 1..2 loop
-    g := make_move(g.id, 6);             -- Bob moves
+    g := make_move(g.id, 8);             -- Bob moves
     reset role;
     update games set turn_deadline = now() - interval '1 second' where id = g.id;
     set role authenticated;
@@ -145,23 +146,23 @@ begin
   update ai_sessions set created_at = now() - interval '1 minute' where id = sid;
   set role authenticated;
   begin
-    perform claim_ai_win(sid, array[0, 6, 1, 6, 2, 5, 4]);  -- not a win
+    perform claim_ai_win(sid, array[0, 8, 1, 8, 2, 8, 3, 7, 5]);  -- not a win
     raise exception 'TEST FAILED: fake win paid';
   exception when others then
     if sqlerrm like 'TEST FAILED%' then raise; end if;
   end;
-  res := claim_ai_win(sid, array[0, 6, 1, 6, 2, 6, 3]);
+  res := claim_ai_win(sid, array[0, 8, 1, 8, 2, 8, 3, 7, 4]);
   perform pg_temp.check((res ->> 'reward')::int = 6, 'hard win pays 6');
   perform pg_temp.check((select diamonds from profiles where username = 'carol') = before + 6, 'diamonds added');
   begin
-    perform claim_ai_win(sid, array[0, 6, 1, 6, 2, 6, 3]);
+    perform claim_ai_win(sid, array[0, 8, 1, 8, 2, 8, 3, 7, 4]);
     raise exception 'TEST FAILED: claimed twice';
   exception when others then
     if sqlerrm like 'TEST FAILED%' then raise; end if;
   end;
   sid := start_ai_game('easy', 1::smallint);
   begin
-    perform claim_ai_win(sid, array[0, 6, 1, 6, 2, 6, 3]);
+    perform claim_ai_win(sid, array[0, 8, 1, 8, 2, 8, 3, 7, 4]);
     raise exception 'TEST FAILED: instant win paid';
   exception when others then
     if sqlerrm like 'TEST FAILED%' then raise; end if;
@@ -235,7 +236,7 @@ begin
   mid := start_bot_match('medium', 1::smallint);
   perform pg_temp.check((select diamonds from profiles where username = 'carol') = 90, 'entry taken');
   begin
-    perform finish_bot_match(mid, array[0, 6, 1, 6, 2, 6, 3]);
+    perform finish_bot_match(mid, array[0, 8, 1, 8, 2, 8, 3, 7, 4]);
     raise exception 'TEST FAILED: instant bot win paid';
   exception when others then
     if sqlerrm like 'TEST FAILED%' then raise; end if;
@@ -244,12 +245,12 @@ begin
   update bot_matches set created_at = now() - interval '1 minute' where id = mid;
   set role authenticated;
   begin
-    perform finish_bot_match(mid, array[0, 6, 1]);
+    perform finish_bot_match(mid, array[0, 8, 1]);
     raise exception 'TEST FAILED: unfinished game accepted';
   exception when others then
     if sqlerrm like 'TEST FAILED%' then raise; end if;
   end;
-  res := finish_bot_match(mid, array[0, 6, 1, 6, 2, 6, 3]);
+  res := finish_bot_match(mid, array[0, 8, 1, 8, 2, 8, 3, 7, 4]);
   perform pg_temp.check(res ->> 'result' = 'win' and (res ->> 'paid')::int = 20, 'win pays the prize');
   perform pg_temp.check((select diamonds from profiles where username = 'carol') = 110, 'diamonds after win');
   mid := start_bot_match('hard', 1::smallint);
@@ -260,5 +261,48 @@ begin
     raise exception 'TEST FAILED: finished twice';
   exception when others then
     if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+end $$;
+
+\echo '- 20 second timer'
+select pg_temp.check((select (value ->> 'turn_seconds')::int from app_config where key = 'economy') = 20, 'turn is 20 s');
+
+\echo '- coin designs: unlock by level, or buy with diamonds'
+do $$
+declare res jsonb;
+begin
+  reset role;
+  update profiles set diamonds = 250, xp = 0 where username = 'carol';
+  set role authenticated;
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  perform pg_temp.check(use_coin('classic') = 'classic', 'classic is free');
+  begin
+    perform use_coin('gold');
+    raise exception 'TEST FAILED: used a locked coin';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  res := buy_coin('gold');
+  perform pg_temp.check((res ->> 'diamonds')::int = 50 and res ->> 'coin_design' = 'gold', 'gold bought for 200');
+  begin
+    perform buy_coin('gold');
+    raise exception 'TEST FAILED: bought twice';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  begin
+    perform buy_coin('rainbow');
+    raise exception 'TEST FAILED: bought without enough diamonds';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  reset role;
+  update profiles set xp = 200 where username = 'carol';  -- level 3
+  set role authenticated;
+  perform pg_temp.check(use_coin('star') = 'star', 'level 3 unlocks the star coin');
+  begin
+    update profiles set coin_design = 'rainbow' where username = 'carol';
+    raise exception 'TEST FAILED: player changed their profile directly';
+  exception when insufficient_privilege then null;
   end;
 end $$;

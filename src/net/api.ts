@@ -35,6 +35,7 @@ export interface Profile {
   ai_wins: number;
   streak: number;
   coin_design: string;
+  owned_coins?: string[];
 }
 
 export interface Game {
@@ -85,6 +86,8 @@ function friendly(msg: string): string {
   // "Confirm email" is still switched on in the Supabase dashboard.
   if (/Email address .* is invalid|confirmation email/i.test(msg))
     return 'Sign-up is not set up yet: the game owner must turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email).';
+  if (/Could not find the function public\.(buy_coin|use_coin)/i.test(msg))
+    return 'The coin shop is not switched on yet: the game owner must run 004_five_in_a_row_and_coins.sql in Supabase.';
   return msg;
 }
 
@@ -253,10 +256,29 @@ export interface LeaderRow {
 export const leaderboard = (period: 'all' | 'month' | 'week') => rpc<LeaderRow[]>('get_leaderboard', { period });
 
 export async function economy(): Promise<{ pvp_entry: number; pvp_prize: number; ai_reward: Record<string, number>; turn_seconds: number }> {
-  const fallback = { pvp_entry: 10, pvp_prize: 20, ai_reward: { easy: 2, medium: 4, hard: 6 }, turn_seconds: 15 };
+  const fallback = { pvp_entry: 10, pvp_prize: 20, ai_reward: { easy: 2, medium: 4, hard: 6 }, turn_seconds: 20 };
   if (!sb) return fallback;
   const { data } = await sb.from('app_config').select('value').eq('key', 'economy').maybeSingle();
   return (data?.value as any) ?? fallback;
+}
+
+// ---------------- Coin designs ----------------
+/** Levels and prices of the coin designs, as set in app_config 'coins'. */
+export async function coinConfig(): Promise<Record<string, { level: number; price: number }> | null> {
+  if (!sb) return null;
+  const { data } = await sb.from('app_config').select('value').eq('key', 'coins').maybeSingle();
+  return (data?.value as any) ?? null;
+}
+
+export async function buyCoin(design: string) {
+  const res = await rpc<{ diamonds: number; coin_design: string; owned_coins: string[] }>('buy_coin', { design });
+  await refreshProfile();
+  return res;
+}
+
+export async function useCoin(design: string) {
+  await rpc<string>('use_coin', { design });
+  await refreshProfile();
 }
 
 // ---------------- Player search & lobby ----------------

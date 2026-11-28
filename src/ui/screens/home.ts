@@ -28,13 +28,13 @@ export function homeScreen(root: HTMLElement) {
       h(
         'div',
         { class: 'hero' },
-        h('div', { class: 'hero-coins' }, ...[1, 2, 1, 2].map((n, i) => h('span', { class: `coin p${n}`, style: { animationDelay: `${i * 0.18}s` } }))),
-        h('p', {}, 'Get 4 in a row to win!'),
+        h('div', { class: 'hero-coins' }, ...['red', 'gold', 'star', 'heart', 'rainbow'].map((d, i) => h('span', { class: `coin d-${d}`, style: { animationDelay: `${i * 0.18}s` } }))),
+        h('p', {}, 'Get 5 in a row to win!'),
       ),
       bigBtn('🤖', 'Play vs Robot', 'Easy, Medium or Hard', '', () => go('/practice')),
       bigBtn('👫', 'Play with a Friend', 'On this phone or with a code', 'pink', () => go('/nearby')),
       bigBtn('🌍', 'Play Online', online ? (me() ? 'Play people everywhere' : 'Sign in first') : 'Coming soon', 'green', () => go('/online')),
-      h('div', { class: 'round-row' }, roundBtn('🏆', 'Top players', '/leaders'), roundBtn('👥', 'Friends', '/friends'), roundBtn('⚙️', 'Settings', '/settings')),
+      h('div', { class: 'round-row' }, roundBtn('🪙', 'Coins', '/coins'), roundBtn('🏆', 'Top players', '/leaders'), roundBtn('👥', 'Friends', '/friends'), roundBtn('⚙️', 'Settings', '/settings')),
     ),
   );
 }

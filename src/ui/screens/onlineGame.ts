@@ -9,6 +9,7 @@ import * as api from '../../net/api';
 import { play, vibrate } from '../../audio';
 import { CHAT_EMOJIS, CHAT_PHRASES } from '../../game/chat';
 import { levelForXp } from '../../game/progress';
+import { boardLooks } from '../../game/coins';
 import type { Player } from '../../game/board';
 
 export function onlineGameScreen(root: HTMLElement, params: string[]) {
@@ -47,7 +48,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
       { class: 'game online' },
       cardsSlot,
       status,
-      h('div', { style: { position: 'relative' } }, view.el, bubbles),
+      h('div', { class: 'board-area', style: { position: 'relative' } }, view.el, bubbles),
       h('div', { class: 'emoji-row', 'aria-label': 'Send an emoji' }, ...CHAT_EMOJIS.map((e) => h('button', { class: 'emoji', onclick: () => chat(e, 'emoji') }, e))),
       h('div', { class: 'emoji-row', 'aria-label': 'Send a message' }, ...CHAT_PHRASES.map((t) => h('button', { class: 'phrase', onclick: () => chat(t, 'text') }, t))),
       h('div', { class: 'game-actions' }, leaveBtn),
@@ -62,9 +63,11 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     const theirs: Player = mine === 1 ? 2 : 1;
     const meP = profiles[uid!];
     const them = profiles[pidOf(theirs) ?? ''];
+    const looks = boardLooks(profiles[game.player1]?.coin_design, profiles[game.player2 ?? '']?.coin_design);
+    view.setLooks(looks);
     cards = new PlayerCards(
-      { face: '😀', name: meP?.username ?? 'You', sub: meP ? `Lv ${levelForXp(meP.xp)}` : '', coin: mine },
-      { face: '😺', name: them?.username ?? 'Player', sub: them ? `Lv ${levelForXp(them.xp)}` : '', coin: theirs },
+      { face: '😀', name: meP?.username ?? 'You', sub: meP ? `Lv ${levelForXp(meP.xp)}` : '', coin: mine, look: looks[mine] },
+      { face: '😺', name: them?.username ?? 'Player', sub: them ? `Lv ${levelForXp(them.xp)}` : '', coin: theirs, look: looks[theirs] },
     );
     cards.setMiddle(`${game.stake * 2} 💎`, 'prize');
     cardsSlot.replaceChildren(cards.el);
@@ -105,7 +108,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
         deadlineKey = key;
         clearTimeout(claimTimer);
         const total = new Date(g.turn_deadline).getTime() - new Date(g.updated_at).getTime();
-        countdown.start(total, Math.min(total, 15000));
+        countdown.start(total, Math.min(total, 20000));
       }
     } else if (g.status === 'finished') {
       finished(g);

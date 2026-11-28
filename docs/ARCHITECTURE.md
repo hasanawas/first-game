@@ -101,7 +101,7 @@ app_config        your settings: diamond prices, rewards, daily-reward switch, X
 1. **Quick match:** the app calls `find_match` every 2 s. The first player waits in
    `match_queue`; the second gets paired. Both pay the entry fee (10 💎) as the game starts.
 2. **Moves:** `make_move(game, column)`. The server checks it's your turn, drops the coin,
-   checks for four in a row or a full board, then sets the next turn's deadline (15 s).
+   checks for five in a row or a full board, then sets the next turn's deadline (20 s).
 3. **Live updates:** both phones subscribe to their game row; each change is pushed instantly.
    A backup check every 4 s covers flaky mobile connections.
 4. **Timer:** when time runs out, either phone calls `claim_timeout`. The server checks the
