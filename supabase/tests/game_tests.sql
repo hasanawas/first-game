@@ -68,7 +68,7 @@ begin
     perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
     g := make_move(g.id, i);
   end loop;
-  perform pg_temp.check(g.status = 'finished' and g.winner = 1 and g.end_reason = 'five', 'alice wins');
+  perform pg_temp.check(g.status = 'finished' and g.winner = 1 and g.end_reason = 'line', 'alice wins');
   perform pg_temp.check(array_length(g.win_cells, 1) = 5, 'win cells returned');
   perform pg_temp.check(array_length(g.board, 1) = 63, 'board is 9 x 7');
 end $$;
@@ -304,5 +304,53 @@ begin
     update profiles set coin_design = 'rainbow' where username = 'carol';
     raise exception 'TEST FAILED: player changed their profile directly';
   exception when insufficient_privilege then null;
+  end;
+end $$;
+
+\echo '- game modes: 4 in a row (7x6), 6 in a row (10x8), matched by mode'
+do $$
+declare sid uuid; res jsonb; g games; i int;
+begin
+  reset role;
+  update profiles set diamonds = 100;
+  set role authenticated;
+  -- practice in 4-in-a-row mode
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  sid := start_ai_game('easy', 1::smallint, 4);
+  reset role;
+  update ai_sessions set created_at = now() - interval '1 minute' where id = sid;
+  set role authenticated;
+  res := claim_ai_win(sid, array[0, 6, 1, 6, 2, 6, 3]);
+  perform pg_temp.check((res ->> 'reward')::int = 2, '4 in a row wins in mode 4');
+  -- online: different modes do not get matched together
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  perform pg_temp.check(find_match(6) is null, 'alice waits for a 6 game');
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+  perform pg_temp.check(find_match(4) is null, 'bob (mode 4) is not matched with alice (mode 6)');
+  perform cancel_match();
+  g := find_match(6);
+  perform pg_temp.check(g.status = 'active' and g.mode = 6 and array_length(g.board, 1) = 80, '6 game on a 10x8 board');
+  perform pg_temp.check(g.turn_deadline > now() + interval '20 seconds', 'first move gets 20 s + 3');
+  -- Alice (player 1) lines up 0..5 on the bottom row; Bob stacks on column 9.
+  for i in 0..5 loop
+    perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+    g := make_move(g.id, i);
+    exit when g.status = 'finished';
+    perform pg_temp.check(i < 5, 'five is not enough in mode 6');
+    perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+    g := make_move(g.id, case when i < 4 then 9 else 8 end);
+  end loop;
+  perform pg_temp.check(g.status = 'finished' and g.winner = 1 and array_length(g.win_cells, 1) = 6, 'six in a row wins');
+  begin
+    perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+    g := create_room(null, 4);
+    perform pg_temp.check(g.mode = 4 and array_length(g.board, 1) = 42, 'room in mode 4');
+    perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+    g := join_room(g.code);
+    perform pg_temp.check(g.turn_deadline > now() + interval '100 seconds', 'no-timer mode only has the long idle limit');
+    perform make_move(g.id, 9);
+    raise exception 'TEST FAILED: column 9 allowed on a 7-wide board';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
   end;
 end $$;

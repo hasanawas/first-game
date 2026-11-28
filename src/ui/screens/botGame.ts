@@ -7,7 +7,8 @@ import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
 import { PlayerCards, Countdown } from '../players';
 import { showResult, closeResult } from '../celebrate';
-import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx } from '../../game/board';
+import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx, setMode, MODES } from '../../game/board';
+import { settings } from '../../settings';
 import { askComputer } from '../../game/aiClient';
 import { botById, botNearLevel, Bot } from '../../game/bots';
 import { CHAT_EMOJIS, CHAT_PHRASES } from '../../game/chat';
@@ -16,7 +17,6 @@ import { boardLooks } from '../../game/coins';
 import { play, vibrate } from '../../audio';
 import * as api from '../../net/api';
 
-const TURN_MS = 20000;
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -24,6 +24,9 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
   const me = api.me();
   if (!me) return go('/online');
   const bot: Bot = botById(params[0]) ?? botNearLevel(levelForXp(me.xp));
+  const gameMode = settings.mode;
+  setMode(gameMode);
+  const TURN_MS = MODES[gameMode].seconds * 1000; // 0 = no timer (4 in a row)
 
   let alive = true;
   let board: Board = emptyBoard();
@@ -94,7 +97,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     status.textContent = 'Getting ready…';
     human = other(human); // take turns going first
     try {
-      matchId = await api.startBotMatch(bot.level, human);
+      matchId = await api.startBotMatch(bot.level, human, gameMode);
     } catch (e) {
       toast(errorText(e));
       return go('/online');
@@ -115,7 +118,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       { face: '😀', name: me!.username, sub: `Lv ${levelForXp(api.me()?.xp ?? me!.xp)}`, coin: human, look: looks[human] },
       { face: '😺', name: bot.name, sub: `Lv ${bot.lvl}`, coin: other(human), look: looks[other(human)] },
     );
-    cards.setMiddle(`${stake * 2} 💎`, 'prize');
+    cards.setMiddle(`${stake * 2} 💎`, `${gameMode} in a row`);
     cardsSlot.replaceChildren(cards.el);
     view.reset();
     maybeReact(0.7, ['Hello!', 'Good luck!', '👋', '😎']);
@@ -131,7 +134,8 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     void status.offsetWidth;
     status.classList.add('pulse');
     view.setEnabled(mine, turn);
-    countdown.start(TURN_MS);
+    if (TURN_MS) countdown.start(TURN_MS);
+    else countdown.stop();
     if (!mine) botTurn();
   }
 
@@ -149,7 +153,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       return false;
     });
     const base = obvious ? 900 + Math.random() * 1200 : n < 6 ? 1200 + Math.random() * 2000 : 1800 + Math.random() * 4200;
-    return Math.min(11000, base * bot.speed);
+    return Math.min(TURN_MS ? TURN_MS * 0.55 : 9000, base * bot.speed);
   }
 
   async function botTurn() {
@@ -204,7 +208,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
         ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.' }
         : won
           ? { emoji: '🏆', title: 'You win!', text: `You beat ${bot.name}!`, reward: `+${paid || prize} 💎`, win: true }
-          : { emoji: '😅', title: 'Good try!', text: `${bot.name} got 5 in a row.`, reward: `-${stake} 💎` },
+          : { emoji: '😅', title: 'Good try!', text: `${bot.name} got ${gameMode} in a row.`, reward: `-${stake} 💎` },
     );
     if (!alive) return;
     if (res === 'again') go('/online');

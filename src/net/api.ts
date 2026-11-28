@@ -53,6 +53,7 @@ export interface Game {
   winner: 0 | 1 | 2 | null;
   win_cells: number[] | null;
   end_reason: string | null;
+  mode?: 4 | 5 | 6; // missing before migration 005: then work it out from the board size
   stake: number;
   prize: number;
   updated_at: string;
@@ -86,6 +87,8 @@ function friendly(msg: string): string {
   // "Confirm email" is still switched on in the Supabase dashboard.
   if (/Email address .* is invalid|confirmation email/i.test(msg))
     return 'Sign-up is not set up yet: the game owner must turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email).';
+  if (/Could not find the function public\.(find_match|create_room|start_ai_game|start_bot_match)/i.test(msg))
+    return 'Game modes are not switched on yet: the game owner must run 005_game_modes.sql in Supabase.';
   if (/Could not find the function public\.(buy_coin|use_coin)/i.test(msg))
     return 'The coin shop is not switched on yet: the game owner must run 004_five_in_a_row_and_coins.sql in Supabase.';
   return msg;
@@ -163,15 +166,15 @@ export async function signOut() {
 export const claimDaily = () =>
   rpc<{ enabled: boolean; claimed: boolean; reward?: number; streak?: number }>('claim_daily_reward');
 
-export const startAiGame = (difficulty: string, human: 1 | 2) => rpc<string>('start_ai_game', { difficulty, human });
+export const startAiGame = (difficulty: string, human: 1 | 2, mode: number) => rpc<string>('start_ai_game', { difficulty, human, mode });
 export const claimAiWin = (sessionId: string, moves: number[]) =>
   rpc<{ reward: number; diamonds: number; xp: number; capped: boolean }>('claim_ai_win', { session_id: sessionId, moves });
 
 // ---------------- Online games ----------------
 export const currentGame = () => rpc<Game | null>('my_current_game').then(nullIfEmpty);
-export const findMatch = () => rpc<Game | null>('find_match').then(nullIfEmpty);
+export const findMatch = (mode: number) => rpc<Game | null>('find_match', { mode }).then(nullIfEmpty);
 export const cancelMatch = () => rpc<void>('cancel_match');
-export const createRoom = (inviteUsername?: string) => rpc<Game>('create_room', { invite_username: inviteUsername ?? null });
+export const createRoom = (inviteUsername: string | null, mode: number) => rpc<Game>('create_room', { invite_username: inviteUsername, mode });
 export const joinRoom = (code: string) => rpc<Game>('join_room', { room_code: code });
 export const cancelRoom = (id: string) => rpc<void>('cancel_room', { game_id: id });
 export const makeMove = (id: string, col: number) => rpc<Game>('make_move', { game_id: id, col });
@@ -350,6 +353,6 @@ export function joinLobby(onPlayers: (list: LobbyPlayer[]) => void, onInvite: (i
 }
 
 // ---------------- Matches vs computer players (same stakes as online) ----------------
-export const startBotMatch = (difficulty: string, human: 1 | 2) => rpc<string>('start_bot_match', { difficulty, human });
+export const startBotMatch = (difficulty: string, human: 1 | 2, mode: number) => rpc<string>('start_bot_match', { difficulty, human, mode });
 export const finishBotMatch = (matchId: string, moves: number[] | null, forfeit = false) =>
   rpc<{ result: 'win' | 'loss' | 'draw'; paid: number; diamonds: number }>('finish_bot_match', { match_id: matchId, moves, forfeit });

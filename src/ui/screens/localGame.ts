@@ -5,7 +5,7 @@ import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
 import { PlayerCards, Countdown } from '../players';
 import { showResult, setResultReward, closeResult } from '../celebrate';
-import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns } from '../../game/board';
+import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, setMode, MODES } from '../../game/board';
 import { Difficulty } from '../../game/ai';
 import { askComputer } from '../../game/aiClient';
 import { LEVEL_LABEL } from '../../game/bots';
@@ -15,7 +15,6 @@ import { me, startAiGame, claimAiWin, refreshProfile } from '../../net/api';
 import { levelForXp } from '../../game/progress';
 import { boardLooks } from '../../game/coins';
 
-const TURN_MS = 20000;
 let firstPlayerNext: Player = 1;
 
 export function localGameScreen(root: HTMLElement, params: string[]) {
@@ -24,7 +23,11 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
   const bot = undefined as { name: string } | undefined;
   const level: Difficulty = (['easy', 'medium', 'hard'].includes(params[1]) ? params[1] : 'easy') as Difficulty;
   const vsComputer = mode !== 'local';
-  const useTimer = mode === 'ai' && settings.robotTimer;
+  // The game mode picked on the home screen: 4, 5 or 6 in a row.
+  const gameMode = settings.mode;
+  setMode(gameMode);
+  const TURN_MS = MODES[gameMode].seconds * 1000;
+  const useTimer = mode === 'ai' && settings.robotTimer && TURN_MS > 0;
 
   let alive = true;
   let board: Board;
@@ -82,7 +85,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
     const looks = youCoin === 1 ? boardLooks(mine, 'classic') : boardLooks('classic', mine);
     view.setLooks(looks);
     cards = new PlayerCards({ ...you, coin: youCoin, look: looks[youCoin] }, { ...them, coin: other(youCoin), look: looks[other(youCoin)] });
-    cards.setMiddle(`${score.you} : ${score.them}`, 'score');
+    cards.setMiddle(`${score.you} : ${score.them}`, `${gameMode} in a row`);
     cardsSlot.replaceChildren(cards.el);
   }
 
@@ -112,7 +115,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
     human = vsComputer ? first : 1;
     drawCards();
     view.reset();
-    if (vsComputer && me()) sessionId = startAiGame(level, human).catch(() => null);
+    if (vsComputer && me()) sessionId = startAiGame(level, human, gameMode).catch(() => null);
     next();
   }
 
@@ -161,7 +164,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
       if (winner === human) score.you++;
       else score.them++;
     }
-    cards.setMiddle(`${score.you} : ${score.them}`, 'score');
+    cards.setMiddle(`${score.you} : ${score.them}`, `${gameMode} in a row`);
     drawStatus(winner === 0 ? "It's a draw!" : vsComputer ? (youWon ? 'You win! 🎉' : `${bot ? bot.name : 'Robot'} wins`) : `Player ${winner} wins! 🎉`);
     play(winner === 0 ? 'draw' : youWon ? 'win' : 'lose');
     vibrate(youWon ? [40, 60, 40, 60, 120] : 200);
@@ -192,7 +195,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
         : vsComputer
           ? youWon
             ? { emoji: '🏆', title: 'You win!', text: me() ? 'Great playing!' : 'Sign in to collect 💎 diamonds.', win: true }
-            : { emoji: '😅', title: 'Oh no!', text: `${bot ? bot.name : 'The robot'} got 5 in a row.`, again: 'Try again' }
+            : { emoji: '😅', title: 'Oh no!', text: `${bot ? bot.name : 'The robot'} got ${gameMode} in a row.`, again: 'Try again' }
           : { emoji: '🏆', title: `${winner === 1 ? 'Player 1' : 'Player 2'} wins!`, win: true },
     );
     void earning;

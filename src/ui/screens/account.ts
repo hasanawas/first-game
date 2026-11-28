@@ -7,6 +7,7 @@ import { levelForXp, xpForLevel } from '../../game/progress';
 import { checkDailyReward } from '../daily';
 import { bigBtn, backBtn } from './home';
 import { syncLobby } from '../lobby';
+import { showGuide, guideHidden } from '../guide';
 
 export function loginScreen(root: HTMLElement) {
   if (!api.online) return go('/');
@@ -51,6 +52,7 @@ export function loginScreen(root: HTMLElement) {
             sessionStorage.removeItem('afterLogin');
             location.hash = back || '#/';
             checkDailyReward();
+            if (!guideHidden()) showGuide();
           } catch (err) {
             toast(errorText(err));
           } finally {
@@ -71,7 +73,7 @@ export function loginScreen(root: HTMLElement) {
 }
 
 export function settingsScreen(root: HTMLElement) {
-  const toggle = (key: keyof typeof settings, label: string, after?: (on: boolean) => void) =>
+  const toggle = (key: 'sound' | 'music' | 'vibration' | 'robotTimer', label: string, after?: (on: boolean) => void) =>
     h(
       'label',
       { class: 'toggle' },
@@ -113,7 +115,8 @@ export function settingsScreen(root: HTMLElement) {
       toggle('sound', '🔊 Sound effects', (on) => on && play('click')),
       toggle('music', '🎵 Background music', (on) => (on ? startMusic() : stopMusic())),
       toggle('vibration', '📳 Vibration', (on) => on && vibrate(50)),
-      toggle('robotTimer', '⏱️ Timer vs Robot'),
+      toggle('robotTimer', '⏱️ Timer vs Robot (5 and 6)'),
+      h('button', { class: 'btn', onclick: () => showGuide() }, '📖 How to play'),
       p
         ? h('button', { class: 'btn', onclick: () => api.signOut().then(() => (syncLobby(), toast('Signed out'), go('/'))) }, 'Sign out')
         : api.online && bigBtn('🔑', 'Sign in', 'or make a new account', 'green', () => go('/login')),

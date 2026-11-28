@@ -3,6 +3,9 @@ import { go } from '../router';
 import { me, online } from '../../net/api';
 import { LEVEL_STARS } from '../../game/bots';
 import { Mascot } from '../mascot';
+import { showGuide } from '../guide';
+import { MODES, Mode } from '../../game/board';
+import { settings, saveSettings } from '../../settings';
 
 /** A big, chunky, colourful button. */
 export function bigBtn(icon: string, title: string, sub: string, color: string, onclick: () => void, disabled = false) {
@@ -21,36 +24,111 @@ export function backBtn(path: string) {
   return h('button', { class: 'btn ghost back', onclick: () => go(path) }, '⬅ Back');
 }
 
+const MODE_TICKETS: { mode: Mode; title: string; color: string }[] = [
+  { mode: 4, title: 'Classic', color: 'navy' },
+  { mode: 5, title: 'Challenge', color: 'red' },
+  { mode: 6, title: 'Master', color: 'olive' },
+];
+
+/** The three game modes as fairground tickets. Tapping one picks it. */
+export function modeTickets(onPick?: (m: Mode) => void) {
+  const wrap = h('div', { class: 'tickets', role: 'radiogroup', 'aria-label': 'Choose your game' });
+  const draw = () =>
+    wrap.replaceChildren(
+      ...MODE_TICKETS.map((t) => {
+        const info = MODES[t.mode];
+        const on = settings.mode === t.mode;
+        return h(
+          'button',
+          {
+            class: `ticket ${t.color} ${on ? 'on' : ''}`,
+            role: 'radio',
+            'aria-checked': String(on),
+            onclick: () => {
+              settings.mode = t.mode;
+              saveSettings();
+              draw();
+              onPick?.(t.mode);
+            },
+          },
+          h('span', { class: 'num' }, String(t.mode)),
+          h(
+            'span',
+            { class: 'txt' },
+            h('b', {}, t.title.toUpperCase()),
+            h('small', {}, `${t.mode} in a row · ${info.seconds ? `${info.seconds} seconds` : 'relax, no timer'}`),
+          ),
+          on ? h('span', { class: 'picked', 'aria-hidden': 'true' }, '✓') : null,
+        );
+      }),
+    );
+  draw();
+  return wrap;
+}
+
+/** A small 4 / 5 / 6 switch shown on the play screens. */
+export function modeSwitch() {
+  const wrap = h('div', { class: 'mode-switch', role: 'radiogroup', 'aria-label': 'Game mode' });
+  const draw = () =>
+    wrap.replaceChildren(
+      ...([4, 5, 6] as Mode[]).map((m) =>
+        h(
+          'button',
+          {
+            class: settings.mode === m ? 'on' : '',
+            role: 'radio',
+            'aria-checked': String(settings.mode === m),
+            onclick: () => {
+              settings.mode = m;
+              saveSettings();
+              draw();
+            },
+          },
+          h('b', {}, `${m} in a row`),
+          h('small', {}, MODES[m].seconds ? `⏱ ${MODES[m].seconds}s` : 'no timer'),
+        ),
+      ),
+    );
+  draw();
+  return wrap;
+}
+
 export function homeScreen(root: HTMLElement) {
-  const buddy = new Mascot('big', 'wave');
+  const buddy = new Mascot('small', 'wave');
   const name = me()?.username;
-  const lines = [
-    name ? `Hi ${name}! Ready to play? 👋` : "Hi! I'm Clinky! 👋",
-    'Get 5 in a row to win!',
-    'Win games to unlock shiny coins ✨',
-    'Tap me! 😄',
-  ];
+  const lines = [name ? `Hi ${name}! 👋` : "Hi! I'm Clinky! 👋", 'Pick a game!', 'Tap me! 😄'];
   let n = 0;
-  const talk = () => buddy.say(lines[n++ % lines.length], 3200);
-  setTimeout(talk, 400);
+  const talk = () => buddy.say(lines[n++ % lines.length], 3000);
+  setTimeout(talk, 500);
   const timer = window.setInterval(() => {
     buddy.set(n % 2 ? 'happy' : 'wave');
     talk();
-  }, 4200);
+  }, 5200);
+  const pill = (icon: string, label: string, path: string, disabled = false) =>
+    h('button', { class: 'pill', disabled, onclick: () => go(path) }, h('span', { class: 'pill-ico' }, icon), label);
   root.append(
     h(
       'div',
       { class: 'home' },
+      h('div', { class: 'poster' }, h('div', { class: 'poster-logo' }, 'COIN', h('br'), 'CLASH'), h('div', { class: 'poster-star' }, h('span', {}, 'NEW!')), h('div', { class: 'poster-buddy' }, buddy.el)),
+      h('div', { class: 'section-title' }, '— CHOOSE YOUR GAME —'),
+      modeTickets(),
       h(
         'div',
-        { class: 'hero' },
-        buddy.el,
-        h('div', { class: 'hero-coins' }, ...['red', 'yellow', 'gold', 'star', 'heart'].map((d, i) => h('span', { class: `coin d-${d}`, style: { animationDelay: `${i * 0.15}s` } }))),
+        { class: 'pills' },
+        pill('🤖', 'Robot', '/practice'),
+        pill('👫', 'Friend', '/nearby'),
+        pill('🌍', 'Online', '/online', !online),
       ),
-      bigBtn('🤖', 'Play vs Robot', 'Easy, Medium or Hard', '', () => go('/practice')),
-      bigBtn('👫', 'Play with a Friend', 'On this phone or with a code', 'pink', () => go('/nearby')),
-      bigBtn('🌍', 'Play Online', online ? (me() ? 'Play people everywhere' : 'Sign in first') : 'Coming soon', 'green', () => go('/online')),
-      h('div', { class: 'round-row' }, roundBtn('🪙', 'Coins', '/coins'), roundBtn('🏆', 'Top players', '/leaders'), roundBtn('👥', 'Friends', '/friends'), roundBtn('⚙️', 'Settings', '/settings')),
+      h(
+        'div',
+        { class: 'round-row' },
+        roundBtn('🪙', 'Coins', '/coins'),
+        roundBtn('🏆', 'Top', '/leaders'),
+        roundBtn('👥', 'Friends', '/friends'),
+        h('button', { class: 'round-btn', onclick: () => showGuide() }, h('span', {}, '📖'), 'How to'),
+        roundBtn('⚙️', 'Settings', '/settings'),
+      ),
     ),
   );
   return () => clearInterval(timer);
@@ -63,6 +141,7 @@ export function practiceScreen(root: HTMLElement) {
       'div',
       { class: 'panel' },
       h('h1', {}, 'Pick a robot'),
+      modeSwitch(),
       h(
         'div',
         { class: 'levels' },
@@ -82,6 +161,7 @@ export function nearbyScreen(root: HTMLElement) {
       'div',
       { class: 'panel' },
       h('h1', {}, 'Play with a Friend'),
+      modeSwitch(),
       bigBtn('📱', 'Same phone', 'Take turns, free', '', () => go('/play/local')),
       bigBtn('🔢', 'Two phones', online ? 'Share a code or QR' : 'Coming soon', 'pink', () => go('/room'), !online),
       backBtn('/'),

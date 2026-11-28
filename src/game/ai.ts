@@ -6,12 +6,35 @@
 // "Looking ahead" = minimax: try every move, assume the opponent replies with their best move,
 // and so on, then score the final positions with a simple heuristic.
 
-import { Board, COLS, ROWS, WIN, Player, idx, dropRow, validColumns, winAt, other } from './board';
+import { Board, COLS, ROWS, WIN, Player, idx, dropRow, validColumns, winAt, other, setMode, modeOfBoard } from './board';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
 // Try middle columns first: they are usually better, which makes alpha-beta prune much more.
-const ORDER = Array.from({ length: COLS }, (_, i) => i).sort((a, b) => Math.abs(a - (COLS - 1) / 2) - Math.abs(b - (COLS - 1) / 2));
+// Try middle columns first (worked out again whenever the mode changes).
+let ORDER: number[] = [];
+let LINES: number[][] = [];
+let MID = 0;
+let shapeKey = '';
+function prepare() {
+  const key = `${COLS}x${ROWS}x${WIN}`;
+  if (key === shapeKey) return;
+  shapeKey = key;
+  ORDER = Array.from({ length: COLS }, (_, i) => i).sort((a, b) => Math.abs(a - (COLS - 1) / 2) - Math.abs(b - (COLS - 1) / 2));
+  MID = COLS >> 1;
+  LINES = [];
+  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      for (const [dr, dc] of dirs) {
+        const er = r + dr * (WIN - 1);
+        const ec = c + dc * (WIN - 1);
+        if (er < 0 || er >= ROWS || ec < 0 || ec >= COLS) continue;
+        const line: number[] = [];
+        for (let k = 0; k < WIN; k++) line.push(idx(r + dr * k, c + dc * k));
+        LINES.push(line);
+      }
+}
 const WIN_SCORE = 1_000_000;
 
 type Rng = () => number;
@@ -27,28 +50,15 @@ function immediateWin(board: Board, player: Player): number {
   return -1;
 }
 
-// Points for a run of WIN cells, depending on how many coins each player has in it.
-const MINE = [0, 1, 4, 12, 60, 0];
-const THEIRS = [0, 1, 4, 14, 70, 0];
-const LINES: number[][] = (() => {
-  const out: number[][] = [];
-  const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
-  for (let r = 0; r < ROWS; r++)
-    for (let c = 0; c < COLS; c++)
-      for (const [dr, dc] of dirs) {
-        const er = r + dr * (WIN - 1);
-        const ec = c + dc * (WIN - 1);
-        if (er < 0 || er >= ROWS || ec < 0 || ec >= COLS) continue;
-        const line: number[] = [];
-        for (let k = 0; k < WIN; k++) line.push(idx(r + dr * k, c + dc * k));
-        out.push(line);
-      }
-  return out;
-})();
-const MID = COLS >> 1;
+// Points for a run of WIN cells, by how many coins are still MISSING from it
+// (1 missing = one move from winning). The same table works for 4, 5 and 6 in a row.
+const MINE = [0, 90, 30, 8, 3, 1, 1];
+const THEIRS = [0, 100, 34, 9, 3, 1, 1];
+const score = (table: number[], n: number) => (n === 0 || n >= WIN ? 0 : table[WIN - n]);
 
 /** Heuristic value of a position from `me`'s point of view. */
 export function evaluate(board: Board, me: Player): number {
+  prepare();
   let s = 0;
   for (let r = 0; r < ROWS; r++) {
     for (let c = MID - 1; c <= MID + 1; c++) {
@@ -66,7 +76,7 @@ export function evaluate(board: Board, me: Player): number {
       else if (v !== 0) theirs++;
     }
     if (mine && theirs) continue;
-    s += MINE[mine] - THEIRS[theirs];
+    s += score(MINE, mine) - score(THEIRS, theirs);
   }
   return s;
 }
@@ -146,6 +156,8 @@ function bestMove(board: Board, player: Player, maxDepth: number, timeMs: number
 
 /** Pick a column for `player`. `rng` is injectable so tests are repeatable. */
 export function chooseMove(board: Board, player: Player, level: Difficulty, rng: Rng = Math.random, hardMs = 800): number {
+  setMode(modeOfBoard(board));
+  prepare();
   const valid = validColumns(board);
   if (valid.length === 0) throw new Error('No moves left');
   const work = board.slice();

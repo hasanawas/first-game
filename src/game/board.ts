@@ -1,16 +1,51 @@
 // Pure game rules for Coin Clash. No UI code here, so it is easy to test
 // and the same rules are mirrored on the server (supabase/migrations).
 //
-// The board is 9 columns x 7 rows stored in a flat array of 63 cells.
-// Get 5 coins in a row (across, up or diagonal) to win.
+// There are three game modes, named after how many coins in a row you need:
+//   4 in a row: 7 x 6 board, no timer
+//   5 in a row: 9 x 7 board, 30 seconds per move
+//   6 in a row: 10 x 8 board, 20 seconds per move
+// The board is stored in a flat array (cols x rows cells). The mode can always be
+// worked out from the board's size, which the server does as well.
 // index = row * COLS + col, where row 0 is the BOTTOM row.
 // A cell holds 0 (empty), 1 (player one) or 2 (player two).
 
-export const COLS = 9;
-export const ROWS = 7;
+export type Mode = 4 | 5 | 6;
+export interface ModeInfo {
+  mode: Mode;
+  cols: number;
+  rows: number;
+  seconds: number; // per move; 0 = no timer
+  name: string;
+}
+export const MODES: Record<Mode, ModeInfo> = {
+  4: { mode: 4, cols: 7, rows: 6, seconds: 0, name: 'Classic' },
+  5: { mode: 5, cols: 9, rows: 7, seconds: 30, name: 'Challenge' },
+  6: { mode: 6, cols: 10, rows: 8, seconds: 20, name: 'Master' },
+};
+export const isMode = (m: unknown): m is Mode => m === 4 || m === 5 || m === 6;
+
+// The rules of the game being played right now. Only one game runs at a time,
+// so these are simply switched with setMode() when a game starts.
+export let COLS = 9;
+export let ROWS = 7;
 /** How many coins in a row you need to win. */
-export const WIN = 5;
-export const CELLS = COLS * ROWS;
+export let WIN: number = 5;
+export let CELLS = COLS * ROWS;
+
+export function setMode(m: Mode) {
+  const info = MODES[m] ?? MODES[5];
+  COLS = info.cols;
+  ROWS = info.rows;
+  WIN = info.mode;
+  CELLS = COLS * ROWS;
+}
+
+/** The mode a board belongs to, from its size. */
+export function modeOfBoard(b: ArrayLike<unknown>): Mode {
+  for (const m of [4, 5, 6] as Mode[]) if (MODES[m].cols * MODES[m].rows === b.length) return m;
+  return 5;
+}
 
 export type Player = 1 | 2;
 export type Cell = 0 | Player;
