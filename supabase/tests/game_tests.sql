@@ -1,0 +1,219 @@
+-- Database tests. Each block raises an error (and stops the run) if a rule is broken.
+\set QUIET on
+\o /dev/null
+insert into auth.users (id, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', '{"username":"Alice"}'),
+  ('00000000-0000-0000-0000-00000000000b', '{"username":"bob_99"}'),
+  ('00000000-0000-0000-0000-00000000000c', '{"username":"carol"}');
+
+create function pg_temp.as_user(u text) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', u, false);
+$$;
+create function pg_temp.check(ok boolean, msg text) returns void language plpgsql as $$
+begin if not coalesce(ok, false) then raise exception 'TEST FAILED: %', msg; end if; end $$;
+
+\echo '- sign-up creates a profile with 50 diamonds'
+select pg_temp.check((select diamonds from profiles where username = 'Alice') = 50, 'start diamonds');
+select pg_temp.check(not username_available('alice'), 'usernames are case-insensitive');
+select pg_temp.check(username_available('newbie'), 'free username');
+select pg_temp.check(not username_available('no spaces'), 'bad username rejected');
+
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+
+\echo '- players cannot edit their own diamonds directly'
+do $$ begin
+  update profiles set diamonds = 99999;
+  raise exception 'TEST FAILED: direct update allowed';
+exception when insufficient_privilege then null;
+end $$;
+
+\echo '- quick match pairs two players and takes the entry fee'
+select pg_temp.check(find_match() is null, 'first player waits');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((find_match()).status = 'active', 'second player is matched');
+select pg_temp.check((select diamonds from profiles where username = 'Alice') = 40, 'entry fee taken from Alice');
+select pg_temp.check((select diamonds from profiles where username = 'bob_99') = 40, 'entry fee taken from Bob');
+
+\echo '- only the player whose turn it is may move'
+do $$
+declare g games;
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+  g := my_current_game();
+  perform pg_temp.check(g.player1 = '00000000-0000-0000-0000-00000000000a', 'waiting player goes first');
+  begin
+    perform make_move(g.id, 3);
+    raise exception 'TEST FAILED: moved out of turn';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+end $$;
+
+\echo '- outsiders cannot see the game'
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from games) = 0, 'carol sees no games');
+
+\echo '- four in a row wins and pays the prize'
+do $$
+declare g games; i int;
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  g := my_current_game();
+  -- Alice: 0,1,2,3 on the bottom row. Bob: stacks on top.
+  for i in 0..3 loop
+    perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+    g := make_move(g.id, i);
+    exit when g.status = 'finished';
+    perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+    g := make_move(g.id, i);
+  end loop;
+  perform pg_temp.check(g.status = 'finished' and g.winner = 1 and g.end_reason = 'four', 'alice wins');
+  perform pg_temp.check(array_length(g.win_cells, 1) = 4, 'win cells returned');
+end $$;
+select pg_temp.check((select diamonds from profiles where username = 'Alice') = 60, 'winner got 20');
+select pg_temp.check((select diamonds from profiles where username = 'bob_99') = 40, 'loser keeps 40');
+select pg_temp.check((select wins from profiles where username = 'Alice') = 1, 'win counted');
+select pg_temp.check((select points from get_leaderboard('week') where username = 'Alice') = 3, 'weekly leaderboard');
+select pg_temp.check((select points from get_leaderboard('all') limit 1) = 3, 'all-time leaderboard');
+
+\echo '- room codes, chat and leaving early (forfeit)'
+do $$
+declare g games; code text;
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  g := create_room();
+  code := g.code;
+  perform pg_temp.check(length(code) = 6 and g.status = 'waiting', 'room created');
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  g := join_room(lower(code));
+  perform pg_temp.check(g.status = 'active', 'joined by code');
+  insert into game_messages (game_id, kind, body) values (g.id, 'emoji', '👍');
+  g := forfeit_game(g.id);
+  perform pg_temp.check(g.winner = 1 and g.end_reason = 'left', 'leaver loses');
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+  perform pg_temp.check((select count(*) from game_messages) = 0, 'bob cannot read their chat');
+  begin
+    insert into game_messages (game_id, body) values (g.id, 'hi');
+    raise exception 'TEST FAILED: outsider chatted';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select pg_temp.check((select diamonds from profiles where username = 'Alice') = 70, 'forfeit pays the winner');
+select pg_temp.check((select diamonds from profiles where username = 'carol') = 40, 'leaver lost entry');
+
+\echo '- turn timer: auto move, and losing after 3 timeouts in a row'
+do $$
+declare g games;
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  g := create_room();
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+  g := join_room(g.code);
+  g := claim_timeout(g.id);
+  perform pg_temp.check(coalesce(array_length(g.moves, 1), 0) = 0, 'no auto move before the deadline');
+  reset role;
+  update games set turn_deadline = now() - interval '1 second' where id = g.id;
+  set role authenticated;
+  g := claim_timeout(g.id);
+  perform pg_temp.check(array_length(g.moves, 1) = 1 and g.turn = 2, 'auto move played for Alice');
+  perform pg_temp.check(g.timeouts[1] = 1, 'timeout counted');
+  for i in 1..2 loop
+    g := make_move(g.id, 6);             -- Bob moves
+    reset role;
+    update games set turn_deadline = now() - interval '1 second' where id = g.id;
+    set role authenticated;
+    g := claim_timeout(g.id);
+  end loop;
+  perform pg_temp.check(g.status = 'finished' and g.winner = 2 and g.end_reason = 'timeout', 'AFK player loses');
+end $$;
+
+\echo '- practice wins vs computer pay diamonds once, only for real wins'
+do $$
+declare sid uuid; res jsonb; before int;
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  before := (select diamonds from profiles where username = 'carol');
+  sid := start_ai_game('hard', 1::smallint);
+  reset role;
+  update ai_sessions set created_at = now() - interval '1 minute' where id = sid;
+  set role authenticated;
+  begin
+    perform claim_ai_win(sid, array[0, 6, 1, 6, 2, 5, 4]);  -- not a win
+    raise exception 'TEST FAILED: fake win paid';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  res := claim_ai_win(sid, array[0, 6, 1, 6, 2, 6, 3]);
+  perform pg_temp.check((res ->> 'reward')::int = 6, 'hard win pays 6');
+  perform pg_temp.check((select diamonds from profiles where username = 'carol') = before + 6, 'diamonds added');
+  begin
+    perform claim_ai_win(sid, array[0, 6, 1, 6, 2, 6, 3]);
+    raise exception 'TEST FAILED: claimed twice';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  sid := start_ai_game('easy', 1::smallint);
+  begin
+    perform claim_ai_win(sid, array[0, 6, 1, 6, 2, 6, 3]);
+    raise exception 'TEST FAILED: instant win paid';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+end $$;
+
+\echo '- daily reward, streak, and the on/off switch'
+do $$
+declare res jsonb;
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+  res := claim_daily_reward();
+  perform pg_temp.check((res ->> 'claimed')::boolean and (res ->> 'reward')::int = 5, 'first daily reward');
+  res := claim_daily_reward();
+  perform pg_temp.check(not (res ->> 'claimed')::boolean, 'only once per day');
+  reset role;
+  update profiles set last_daily = current_date - 1, streak = 3 where username = 'bob_99';
+  set role authenticated;
+  res := claim_daily_reward();
+  perform pg_temp.check((res ->> 'streak')::int = 4 and (res ->> 'reward')::int = 11, 'streak bonus');
+  reset role;
+  update app_config set value = jsonb_set(value, '{enabled}', 'false') where key = 'daily_reward';
+  update profiles set last_daily = current_date - 1 where username = 'bob_99';
+  set role authenticated;
+  res := claim_daily_reward();
+  perform pg_temp.check(not (res ->> 'enabled')::boolean, 'switch turns it off');
+end $$;
+
+\echo '- friends'
+do $$
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  perform pg_temp.check(send_friend_request('BOB_99') = 'sent', 'request sent');
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+  perform pg_temp.check((select incoming from list_friends() where username = 'Alice'), 'bob sees incoming');
+  perform respond_friend_request('00000000-0000-0000-0000-00000000000a', true);
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  perform pg_temp.check((select status from list_friends() where username = 'bob_99') = 'accepted', 'friends now');
+end $$;
+
+\echo '- not enough diamonds = cannot play online'
+do $$
+begin
+  reset role;
+  update profiles set diamonds = 3 where username = 'carol';
+  set role authenticated;
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  begin
+    perform find_match();
+    raise exception 'TEST FAILED: broke player matched';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+end $$;
+
+\echo '- internal helpers cannot be called by players'
+do $$ begin
+  perform private.cfg('economy');
+  raise exception 'TEST FAILED: private schema reachable';
+exception when insufficient_privilege then null;
+end $$;

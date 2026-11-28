@@ -1,38 +1,68 @@
-# First Game
+# Coin Clash
 
-A small, fun mini game, built **mobile-first**.
+Drop your coins, line up four, win! A free, mobile-first two-player game for the web
+(and later an Android app).
 
-> 🚧 **Status:** Just getting started. The game idea hasn't been picked yet.
+- **Board:** 7 columns × 6 rows. Two players take turns dropping a coin into a column.
+  The coin falls to the lowest empty hole. Four of your coins in a row (across, up, or
+  diagonal) wins.
+- **Play vs Computer:** Easy, Medium and Hard. Works offline. Signed-in players earn diamonds.
+- **Play Online:** quick match with anyone, 15 seconds per move, chat and emojis.
+- **Play Nearby:** two people on one phone, or a private room with a 6-letter code / QR code.
+- **Accounts:** username + password. Diamonds, XP and levels, friends, and weekly,
+  monthly and all-time leaderboards.
+- **Daily reward** with a streak bonus (can be switched off at any time).
+- **Sound effects, music and vibration**, each with its own on/off switch.
 
-## The idea
+## Cost: $0
 
-_To be decided._ This section will describe the game once the idea is chosen:
+| Piece | Service | Free? |
+|---|---|---|
+| Website hosting | GitHub Pages | Yes, for public repos |
+| Building & testing | GitHub Actions | Yes, for public repos |
+| Accounts, database, live updates | Supabase (free plan) | Yes, no card needed |
+| Sounds & music | Generated in code | No files to buy |
 
-- **What it is:** _TBD_
-- **How you play:** _TBD_
-- **Goal / how you win:** _TBD_
+## Quick start (on your computer)
 
-## Who it's for
+You need [Node.js](https://nodejs.org) 20 or newer installed.
 
-Mostly people playing on their **phones**. That means the game is designed for:
+```bash
+npm install      # download the tools (once)
+npm run dev      # start the game at http://localhost:5173
+```
 
-- Touch controls (tap and swipe, no keyboard needed)
-- Portrait screens and small displays
-- Short play sessions that load fast
+Open the address it prints. Practice mode and same-phone play work straight away.
+Online features need the free Supabase setup in **[docs/SETUP.md](docs/SETUP.md)**.
 
-It should still work well on a desktop browser too.
+To try it on your phone while developing: run `npm run dev -- --host`, then open the
+"Network" address it prints on a phone that's on the same Wi-Fi.
 
-## The plan
+## Useful commands
 
-1. **Website first:** launch the game so anyone can play it in a phone or desktop browser, no install needed.
-2. **Mobile app later:** package the same game as an app for Android and iOS.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Run the game locally with instant reload |
+| `npm test` | Check the game rules and computer player |
+| `bash supabase/tests/run.sh` | Check the database rules (needs Postgres installed) |
+| `npm run build` | Make the final website in `dist/` |
+| `npm run preview` | Look at the final website locally |
 
-Building it for the web first lets us test and improve the game quickly before going to the app stores.
+## Documents
 
-## Tech stack
+- **[docs/SETUP.md](docs/SETUP.md)**: step by step, from zero to the game live on the internet.
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**: how it's built, the database, and why.
+- **[docs/ADMIN.md](docs/ADMIN.md)**: changing diamond prices, turning off the daily reward, etc.
+- **[docs/ANDROID.md](docs/ANDROID.md)**: the plan for the Android app.
 
-_To be decided_ once the game idea is clear. It will be chosen so the web version can be turned into a mobile app without a rewrite.
+## Project layout
 
-## Getting started
-
-Setup and run instructions will be added here once the first version of the game exists.
+```
+src/game/        Game rules, computer player, XP/levels (no screen code)
+src/ui/          Screens, board drawing, menus
+src/net/api.ts   Everything that talks to the online server
+src/audio.ts     Sound effects, music, vibration
+supabase/        Database setup (migrations) and database tests
+tests/           Automatic tests for the rules and computer player
+public/          Icons, app manifest, offline support
+```
