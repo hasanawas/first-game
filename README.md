@@ -10,7 +10,7 @@ and Android.
   Two players take turns dropping a coin into a column. The coin falls to the lowest
   empty hole. Line up your coins across, up, or diagonally to win.
 - **Start-up animation:** a gold coin rolls in and COIN CLASH appears while the game loads.
-- **Home screen:** fits on one screen. A board preview of the picked game type, who to play, and one big PLAY button.
+- **Home screen:** fits on one screen. A slim top bar, Clinky, the 4 / 5 / 6 game tickets, Robot / Friend / Online, and a bottom tab bar.
 - **How to play:** a short animated guide followed by a two-move practice game, opens on start and after signing in, with
   a "Don't show this again" tick box. It can always be opened from the home screen.
 - **Coin designs:** everyone starts with classic coins. Bubbles, Star, Heart, Candy, Silver,
