@@ -223,3 +223,42 @@ do $$ begin
   raise exception 'TEST FAILED: private schema reachable';
 exception when insufficient_privilege then null;
 end $$;
+
+\echo '- matches vs computer players: same entry and prize, fair checks'
+do $$
+declare mid uuid; res jsonb; before int;
+begin
+  reset role;
+  update profiles set diamonds = 100 where username = 'carol';
+  set role authenticated;
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  mid := start_bot_match('medium', 1::smallint);
+  perform pg_temp.check((select diamonds from profiles where username = 'carol') = 90, 'entry taken');
+  begin
+    perform finish_bot_match(mid, array[0, 6, 1, 6, 2, 6, 3]);
+    raise exception 'TEST FAILED: instant bot win paid';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  reset role;
+  update bot_matches set created_at = now() - interval '1 minute' where id = mid;
+  set role authenticated;
+  begin
+    perform finish_bot_match(mid, array[0, 6, 1]);
+    raise exception 'TEST FAILED: unfinished game accepted';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  res := finish_bot_match(mid, array[0, 6, 1, 6, 2, 6, 3]);
+  perform pg_temp.check(res ->> 'result' = 'win' and (res ->> 'paid')::int = 20, 'win pays the prize');
+  perform pg_temp.check((select diamonds from profiles where username = 'carol') = 110, 'diamonds after win');
+  mid := start_bot_match('hard', 1::smallint);
+  res := finish_bot_match(mid, null, true);
+  perform pg_temp.check(res ->> 'result' = 'loss' and (select diamonds from profiles where username = 'carol') = 100, 'leaving loses the entry');
+  begin
+    perform finish_bot_match(mid, null, true);
+    raise exception 'TEST FAILED: finished twice';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+end $$;

@@ -45,3 +45,16 @@ of a row to edit it, then **Save**.
 - **Reset a forgotten password:** there is no email reset (the emails are pretend).
   In SQL Editor run, with their username and a new password:
   `update auth.users set encrypted_password = extensions.crypt('newpass123', extensions.gen_salt('bf')) where email = 'name@players.coinclash.game';`
+
+## Computer players in the online list (`bot_matches`)
+
+The online list and Quick match also offer computer players (defined in `src/game/bots.ts`)
+so there is always someone to play. Matches against them use the same entry fee and prize
+as online games and are settled on the server (`supabase/migrations/003_bot_matches.sql`),
+which replays every move to check the result.
+
+```json
+{"daily_paid_wins": 10}
+```
+- After this many wins against computer players in one day, a win just returns the entry
+  fee, which stops anyone farming diamonds.

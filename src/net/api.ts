@@ -326,3 +326,8 @@ export function joinLobby(onPlayers: (list: LobbyPlayer[]) => void, onInvite: (i
     },
   };
 }
+
+// ---------------- Matches vs computer players (same stakes as online) ----------------
+export const startBotMatch = (difficulty: string, human: 1 | 2) => rpc<string>('start_bot_match', { difficulty, human });
+export const finishBotMatch = (matchId: string, moves: number[] | null, forfeit = false) =>
+  rpc<{ result: 'win' | 'loss' | 'draw'; paid: number; diamonds: number }>('finish_bot_match', { match_id: matchId, moves, forfeit });

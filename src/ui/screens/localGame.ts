@@ -1,4 +1,4 @@
-// Games on this phone: vs the robot, vs a bot from the online list, or two people taking turns.
+// Games on this phone: practice vs the robot, or two people taking turns.
 import { h, toast, errorText } from '../dom';
 import { go } from '../router';
 import { BoardView } from '../boardView';
@@ -7,7 +7,7 @@ import { showResult, setResultReward, closeResult } from '../celebrate';
 import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns } from '../../game/board';
 import { Difficulty } from '../../game/ai';
 import { askComputer } from '../../game/aiClient';
-import { botById, randomBot, LEVEL_LABEL, Bot } from '../../game/bots';
+import { LEVEL_LABEL } from '../../game/bots';
 import { play, vibrate } from '../../audio';
 import { settings } from '../../settings';
 import { me, startAiGame, claimAiWin, refreshProfile } from '../../net/api';
@@ -17,13 +17,12 @@ const TURN_MS = 15000;
 let firstPlayerNext: Player = 1;
 
 export function localGameScreen(root: HTMLElement, params: string[]) {
-  // #/play/ai/<level>  #/play/bot/<botId>  #/play/local
-  const mode: 'ai' | 'bot' | 'local' = params[0] === 'ai' ? 'ai' : params[0] === 'bot' ? 'bot' : 'local';
-  let bot: Bot | undefined = mode === 'bot' ? botById(params[1]) : undefined;
-  if (mode === 'bot' && !bot) bot = randomBot();
-  const level: Difficulty = bot?.level ?? ((['easy', 'medium', 'hard'].includes(params[1]) ? params[1] : 'easy') as Difficulty);
+  // #/play/ai/<level>  #/play/local
+  const mode: 'ai' | 'local' = params[0] === 'ai' ? 'ai' : 'local';
+  const bot = undefined as { name: string } | undefined;
+  const level: Difficulty = (['easy', 'medium', 'hard'].includes(params[1]) ? params[1] : 'easy') as Difficulty;
   const vsComputer = mode !== 'local';
-  const useTimer = mode === 'bot' || (mode === 'ai' && settings.robotTimer);
+  const useTimer = mode === 'ai' && settings.robotTimer;
 
   let alive = true;
   let board: Board;
@@ -38,7 +37,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
   const youName = p ? p.username : 'You';
   const robotFace = { easy: '🐣', medium: '🦊', hard: '🦁' }[level];
   const them = vsComputer
-    ? { face: bot?.face ?? robotFace, name: bot ? `${bot.name} 🤖` : `${LEVEL_LABEL[level]} Robot`, sub: bot ? `Bot · Lv ${bot.lvl}` : '' }
+    ? { face: robotFace, name: `${LEVEL_LABEL[level]} Robot`, sub: '' }
     : { face: '😺', name: 'Player 2', sub: '' };
   const you = vsComputer ? { face: '😀', name: youName, sub: p ? `Lv ${levelForXp(p.xp)}` : '' } : { face: '😀', name: 'Player 1', sub: '' };
 
@@ -69,7 +68,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
       status,
       view.el,
       hint,
-      h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: () => go(mode === 'local' ? '/nearby' : mode === 'bot' ? '/online' : '/practice') }, '⬅ Leave')),
+      h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: () => go(mode === 'local' ? '/nearby' : '/practice') }, '⬅ Leave')),
     ),
   );
 
@@ -118,7 +117,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
     if (useTimer && humanTurn) timer.start(TURN_MS);
     else timer.stop();
     if (!humanTurn) {
-      const minMs = mode === 'bot' ? 700 + Math.random() * 1400 : 500;
+      const minMs = 500;
       askComputer(board, turn, level, minMs).then((col) => {
         if (alive && !over) move(col, true);
       });

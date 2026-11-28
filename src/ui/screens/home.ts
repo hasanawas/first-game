@@ -33,7 +33,7 @@ export function homeScreen(root: HTMLElement) {
       ),
       bigBtn('🤖', 'Play vs Robot', 'Easy, Medium or Hard', '', () => go('/practice')),
       bigBtn('👫', 'Play with a Friend', 'On this phone or with a code', 'pink', () => go('/nearby')),
-      bigBtn('🌍', 'Play Online', online ? (me() ? 'Players and bots' : 'Sign in first') : 'Coming soon', 'green', () => go('/online')),
+      bigBtn('🌍', 'Play Online', online ? (me() ? 'Play people everywhere' : 'Sign in first') : 'Coming soon', 'green', () => go('/online')),
       h('div', { class: 'round-row' }, roundBtn('🏆', 'Top players', '/leaders'), roundBtn('👥', 'Friends', '/friends'), roundBtn('⚙️', 'Settings', '/settings')),
     ),
   );
