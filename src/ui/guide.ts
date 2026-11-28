@@ -451,15 +451,31 @@ export function showGuide(): Promise<void> {
       raf = requestAnimationFrame(tick);
     }
 
+    // Shrink the whole guide to fit short screens (e.g. a laptop browser), so the
+    // video and the Next button are always on screen without scrolling.
+    const card = wrap.firstElementChild as HTMLElement;
+    const fitCard = () => {
+      card.style.zoom = '';
+      const room = window.innerHeight - 24;
+      const tall = card.scrollHeight + 6;
+      if (tall > room) card.style.zoom = String(Math.max(0.55, Math.floor((room / tall) * 100) / 100));
+    };
+    const sizeWatch = new ResizeObserver(() => requestAnimationFrame(fitCard));
+    window.addEventListener('resize', fitCard);
+
     function close() {
       setHidden(hide.checked);
       cancelAnimationFrame(raf);
       demo.clear();
+      sizeWatch.disconnect();
+      window.removeEventListener('resize', fitCard);
       wrap.remove();
       resolve();
     }
 
     document.body.append(wrap);
+    fitCard();
+    sizeWatch.observe(card.querySelector('.guide-screen')!);
     go(0);
     raf = requestAnimationFrame(tick);
   });
