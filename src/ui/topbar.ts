@@ -2,11 +2,29 @@ import { h } from './dom';
 import { me, onProfileChange, online } from '../net/api';
 import { levelForXp, levelProgress } from '../game/progress';
 import { go } from './router';
+import { settings } from '../settings';
+import { setMusic, onMusicChange } from '../audio';
+
+/** The 🎵 / 🔇 button: one tap mutes or unmutes the background music. */
+function musicBtn() {
+  const b = h('button', { class: 'chip icon music-btn', onclick: () => setMusic(!settings.music) });
+  const show = (on: boolean) => {
+    b.textContent = on ? '🎵' : '🔇';
+    b.classList.toggle('off', !on);
+    b.setAttribute('aria-label', on ? 'Mute music' : 'Play music');
+    b.setAttribute('aria-pressed', String(!on));
+  };
+  show(settings.music);
+  onMusicChange(show);
+  return b;
+}
 
 export function mountTopbar(el: HTMLElement) {
+  const music = musicBtn();
   const draw = () => {
     const p = me();
     el.innerHTML = '';
+    const right = h('div', { class: 'top-right' }, music);
     el.append(
       h(
         'button',
@@ -14,6 +32,9 @@ export function mountTopbar(el: HTMLElement) {
         h('img', { class: 'logo-mark', src: './icon.svg', alt: '' }),
         h('span', { class: 'logo-word' }, h('span', { class: 'w1' }, 'Coin'), h('span', { class: 'w2' }, 'Clash')),
       ),
+      right,
+    );
+    right.append(
       p
         ? h(
             'button',

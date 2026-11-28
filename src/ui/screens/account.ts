@@ -2,7 +2,7 @@ import { h, toast, errorText } from '../dom';
 import { go } from '../router';
 import * as api from '../../net/api';
 import { settings, saveSettings } from '../../settings';
-import { startMusic, stopMusic, play, vibrate } from '../../audio';
+import { setMusic, play, vibrate } from '../../audio';
 import { levelForXp, xpForLevel } from '../../game/progress';
 import { checkDailyReward } from '../daily';
 import { bigBtn, backBtn } from './home';
@@ -113,7 +113,7 @@ export function settingsScreen(root: HTMLElement) {
           ),
         ),
       toggle('sound', '🔊 Sound effects', (on) => on && play('click')),
-      toggle('music', '🎵 Background music', (on) => (on ? startMusic() : stopMusic())),
+      toggle('music', '🎵 Background music', (on) => setMusic(on)),
       toggle('vibration', '📳 Vibration', (on) => on && vibrate(50)),
       toggle('robotTimer', '⏱️ Timer vs Robot (5 and 6)'),
       h('button', { class: 'btn', onclick: () => showGuide() }, '📖 How to play'),

@@ -24,7 +24,7 @@ and Android.
 - **Accounts:** username + password. Diamonds, XP and levels, friends, and weekly,
   monthly and all-time leaderboards.
 - **Daily reward** with a streak bonus (can be switched off at any time).
-- **Sound effects, music and vibration**, each with its own on/off switch.
+- **Sound effects, music and vibration**, each with its own on/off switch. A happy background tune plays from the first tap; the 🎵 button at the top mutes it on any screen.
 
 ## Cost: $0
 
