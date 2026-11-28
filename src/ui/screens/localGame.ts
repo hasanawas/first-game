@@ -2,6 +2,7 @@
 import { h, toast, errorText } from '../dom';
 import { go } from '../router';
 import { BoardView } from '../boardView';
+import { Mascot } from '../mascot';
 import { PlayerCards, Countdown } from '../players';
 import { showResult, setResultReward, closeResult } from '../celebrate';
 import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns } from '../../game/board';
@@ -43,6 +44,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
   const you = vsComputer ? { face: '😀', name: youName, sub: p ? `Lv ${levelForXp(p.xp)}` : '' } : { face: '😀', name: 'Player 1', sub: '' };
 
   const status = h('div', { class: 'status' });
+  const buddy = new Mascot('small').follow(status);
   const hint = h('div', { class: 'hint' });
   const view = new BoardView((col) => move(col));
   let cards: PlayerCards;
@@ -66,7 +68,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
       'div',
       { class: 'game' },
       cardsSlot,
-      status,
+      h('div', { class: 'status-row' }, buddy.el, status),
       h('div', { class: 'board-area' }, view.el),
       hint,
       h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: () => go(mode === 'local' ? '/nearby' : '/practice') }, '⬅ Leave')),

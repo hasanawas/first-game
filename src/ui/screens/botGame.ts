@@ -4,6 +4,7 @@
 import { h, toast, errorText, modal } from '../dom';
 import { go } from '../router';
 import { BoardView } from '../boardView';
+import { Mascot } from '../mascot';
 import { PlayerCards, Countdown } from '../players';
 import { showResult, closeResult } from '../celebrate';
 import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx } from '../../game/board';
@@ -36,6 +37,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
 
   const view = new BoardView((col) => move(col, false));
   const status = h('div', { class: 'status' }, 'Getting ready…');
+  const buddy = new Mascot('small').follow(status);
   const cardsSlot = h('div');
   const bubbles = h('div', { class: 'bubbles' });
   let cards: PlayerCards;
@@ -58,7 +60,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       'div',
       { class: 'game online' },
       cardsSlot,
-      status,
+      h('div', { class: 'status-row' }, buddy.el, status),
       h('div', { class: 'board-area', style: { position: 'relative' } }, view.el, bubbles),
       h('div', { class: 'emoji-row', 'aria-label': 'Send an emoji' }, ...CHAT_EMOJIS.map((e) => h('button', { class: 'emoji', onclick: () => say(e, 'emoji', true) }, e))),
       h('div', { class: 'emoji-row', 'aria-label': 'Send a message' }, ...CHAT_PHRASES.map((t) => h('button', { class: 'phrase', onclick: () => say(t, 'text', true) }, t))),
