@@ -3,15 +3,50 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#4cb8ff" />
-    <meta name="description" content="Coin Clash: drop your coins and line up five to win. Play vs the computer, a friend nearby, or anyone online." />
+    <meta name="theme-color" content="#1f3c78" />
+    <meta name="description" content="Coin Clash: drop your coins and line them up to win. Play vs the computer, a friend nearby, or anyone online." />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Coin Clash</title>
+    <style>
+      /* Start-up screen: a coin rolls in, then COIN CLASH arrives, while the game loads. */
+      #splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden;
+        background: repeating-conic-gradient(from 0deg at 50% 46%, #1f3c78 0 9deg, #24458a 9deg 18deg); transition: opacity .45s, visibility .45s; }
+      #splash.out { opacity: 0; visibility: hidden; }
+      #splash .sp { display: flex; flex-direction: column; align-items: center; }
+      #splash .sp-coin { width: 120px; height: 120px; border-radius: 50%; position: relative;
+        background: radial-gradient(circle at 36% 30%, #fff4b0, #ffcc1a 45%, #e08e00); box-shadow: 0 8px 0 #a86400, 0 18px 26px #0006;
+        animation: sp-roll 1.1s cubic-bezier(.25, .8, .35, 1) both, sp-hop .5s 1.1s cubic-bezier(.3, 1.6, .5, 1) both; }
+      #splash .sp-coin::before { content: ''; position: absolute; inset: 13px; border-radius: 50%; border: 5px solid #fff3a6aa; }
+      #splash .sp-coin::after { content: '★'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 58px; color: #fff; text-shadow: 0 3px 0 #c97a00; }
+      @keyframes sp-roll { from { transform: translateX(-75vw) rotate(-900deg); } to { transform: none; } }
+      @keyframes sp-hop { 40% { transform: translateY(-26px) scale(1.06); } }
+      #splash .sp-name { margin-top: 22px; font: 64px/0.95 'Alfa Slab One', Georgia, serif; color: #fbf4e4; text-align: center; letter-spacing: 1px;
+        text-shadow: 3px 3px 0 #b8312b, 6px 6px 0 #142a57; }
+      #splash .sp-name span { display: block; }
+      #splash .sp-name .a { animation: sp-drop .55s 1.15s cubic-bezier(.3, 1.6, .5, 1) both; }
+      #splash .sp-name .b { color: #e8b124; animation: sp-rise .55s 1.4s cubic-bezier(.3, 1.6, .5, 1) both; }
+      @keyframes sp-drop { from { opacity: 0; transform: translateY(-60px) scale(.6); } }
+      @keyframes sp-rise { from { opacity: 0; transform: translateY(60px) scale(.6); } }
+      #splash .sp-bar { margin-top: 30px; width: 180px; height: 12px; border-radius: 8px; background: #142a57; border: 2px solid #e8b124; overflow: hidden; animation: sp-fade .3s 1.6s both; }
+      #splash .sp-bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #b8312b 0 10px, #e8b124 10px 20px); animation: sp-load 1.5s 1.6s ease-in-out forwards; }
+      #splash .sp-tip { margin-top: 10px; font: 600 15px system-ui, sans-serif; color: #fbf4e4cc; animation: sp-fade .3s 1.7s both; }
+      @keyframes sp-fade { from { opacity: 0; } }
+      @keyframes sp-load { to { width: 100%; } }
+      @media (prefers-reduced-motion: reduce) { #splash * { animation-duration: .01s !important; animation-delay: 0s !important; } }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-label="Coin Clash is loading" role="img">
+      <div class="sp">
+        <div class="sp-coin"></div>
+        <div class="sp-name"><span class="a">COIN</span><span class="b">CLASH</span></div>
+        <div class="sp-bar"><i></i></div>
+        <div class="sp-tip">Loading the fun…</div>
+      </div>
+    </div>
     <header id="topbar" class="topbar"></header>
     <main id="screen" class="screen"></main>
     <script type="module" src="/src/main.ts"></script>

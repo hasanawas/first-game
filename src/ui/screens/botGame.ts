@@ -10,7 +10,8 @@ import { showResult, closeResult } from '../celebrate';
 import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx, setMode, MODES } from '../../game/board';
 import { settings } from '../../settings';
 import { askComputer } from '../../game/aiClient';
-import { botById, botNearLevel, Bot } from '../../game/bots';
+import { resultFriend } from '../profile';
+import { botById, botNearLevel, faceFor, recordBotResult, botFriends, setBotFriend, Bot } from '../../game/bots';
 import { CHAT_EMOJIS, CHAT_PHRASES } from '../../game/chat';
 import { levelForXp } from '../../game/progress';
 import { boardLooks } from '../../game/coins';
@@ -115,8 +116,8 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     const looks = human === 1 ? boardLooks(mine, bot.coin) : boardLooks(bot.coin, mine);
     view.setLooks(looks);
     cards = new PlayerCards(
-      { face: '😀', name: me!.username, sub: `Lv ${levelForXp(api.me()?.xp ?? me!.xp)}`, coin: human, look: looks[human] },
-      { face: '😺', name: bot.name, sub: `Lv ${bot.lvl}`, coin: other(human), look: looks[other(human)] },
+      { face: faceFor(me!.username), name: me!.username, sub: `Lv ${levelForXp(api.me()?.xp ?? me!.xp)}`, coin: human, look: looks[human] },
+      { face: bot.face, name: bot.name, sub: `Lv ${bot.lvl}`, coin: other(human), look: looks[other(human)] },
     );
     cards.setMiddle(`${stake * 2} 💎`, `${gameMode} in a row`);
     cardsSlot.replaceChildren(cards.el);
@@ -152,21 +153,72 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       }
       return false;
     });
-    const base = obvious ? 900 + Math.random() * 1200 : n < 6 ? 1200 + Math.random() * 2000 : 1800 + Math.random() * 4200;
-    return Math.min(TURN_MS ? TURN_MS * 0.55 : 9000, base * bot.speed);
+    let base = obvious ? 900 + Math.random() * 1200 : n < 2 ? 700 + Math.random() * 1300 : n < 6 ? 1200 + Math.random() * 2000 : 1800 + Math.random() * 4200;
+    // Now and then a long think, or a very quick answer, like a real person.
+    const r = Math.random();
+    if (!obvious && n > 6 && r < 0.08) base = 7000 + Math.random() * 6000;
+    else if (r > 0.94) base = 500 + Math.random() * 500;
+    const cap = TURN_MS ? TURN_MS * (0.45 + Math.random() * 0.35) : 14000;
+    return Math.min(cap, base * bot.speed);
+  }
+
+  /** Columns where `p` would win right now. */
+  function winningCols(b: Board, p: Player): number[] {
+    return validColumns(b).filter((c) => {
+      const r = dropRow(b, c);
+      b[idx(r, c)] = p;
+      const w = winAt(b, r, c);
+      b[idx(r, c)] = 0;
+      return !!w;
+    });
+  }
+
+  /**
+   * People make small mistakes. Sometimes the computer player picks a different,
+   * harmless-looking column instead of its best one (never one that hands you the
+   * win straight away), and very rarely misses a block. It never cheats.
+   */
+  function humanize(best: number): number {
+    if (Math.random() >= bot.slip) return best;
+    const me2 = turn;
+    const you = other(me2);
+    const mustWin = winningCols(board, me2);
+    if (mustWin.includes(best) && Math.random() > 0.25) return best;
+    const mustBlock = winningCols(board, you);
+    if (mustBlock.includes(best) && Math.random() > 0.35) return best;
+    const safe = validColumns(board).filter((c) => {
+      if (c === best) return false;
+      const r = dropRow(board, c);
+      if (r <= 0) return true;
+      board[idx(r, c)] = me2;
+      const above = idx(r - 1, c);
+      board[above] = you;
+      const gives = winAt(board, r - 1, c);
+      board[above] = 0;
+      board[idx(r, c)] = 0;
+      return !gives;
+    });
+    // Prefer columns near the one it meant to play, like a slip of the finger.
+    const near = safe.filter((c) => Math.abs(c - best) <= 2);
+    const pool = near.length ? near : safe;
+    return pool.length ? pick(pool) : best;
   }
 
   async function botTurn() {
     const startBoard = board;
-    const [col] = await Promise.all([askComputer(board, turn, bot.level, 0), wait(thinkTime())]);
+    const [best] = await Promise.all([askComputer(board, turn, bot.level, 0), wait(thinkTime())]);
     if (!alive || over || board !== startBoard) return;
+    const col = humanize(best);
     move(col, true);
+    // A strong move: now they can win next turn.
+    if (!over && winningCols(board, other(human)).length >= 1) maybeReact(0.35, ['😎', '🔥', '😂']);
   }
 
   function move(col: number, forced: boolean) {
     if (over) return;
     if (!forced && turn !== human) return;
     countdown.stop();
+    const blocked = turn === human && moves.length > 4 && winningCols(board, other(human)).includes(col);
     const res = drop(board, col, turn);
     board = res.board;
     moves.push(col);
@@ -176,6 +228,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     const win = winAt(board, res.row, col);
     if (win) return void finish(win.winner, win.cells);
     if (isFull(board)) return void finish(0, []);
+    if (blocked) maybeReact(0.9, ['Oops!', '😮', 'Nice move!', '🙈', '😢']);
     turn = other(turn);
     next();
   }
@@ -196,21 +249,42 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       toast(errorText(e));
     }
     matchId = null;
+    recordBotResult(bot.id, left ? true : winner === 0 ? null : winner !== human);
     if (left || !alive) return;
     play(winner === 0 ? 'draw' : won ? 'win' : 'lose');
     vibrate(won ? [40, 60, 40, 60, 120] : 200);
     maybeReact(0.8, won ? ['Good game!', '👏', '😮', 'Wow!'] : winner === 0 ? ['Good game!', '🤝'] : ['Good game!', '😎', '🎉']);
+    // After a loss some players just leave; others want a rematch.
+    const botLost = won;
+    const leaves = botLost && Math.random() < bot.sore;
+    const wantsRematch = !leaves && Math.random() < 0.55 + bot.chatty * 0.3;
+    if (wantsRematch) setTimeout(() => say('Play again?', 'text', false), 1400 + Math.random() * 1200);
     await wait(1100);
     if (!alive) return;
+    if (leaves) toast(`${bot.name} left`);
+    // Sometimes they ask to be friends after a good game.
+    if (!botFriends()[bot.id] && Math.random() < 0.18 + bot.chatty * 0.2) {
+      setTimeout(() => {
+        setBotFriend(bot.id, 'in');
+        toast(`💌 ${bot.name} wants to be friends! See Friends.`);
+      }, 4000 + Math.random() * 5000);
+    }
     const paid = result?.paid ?? 0;
-    const res = await showResult(
-      winner === 0
+    const again = wantsRematch && !leaves ? `Rematch ${bot.name}` : 'Find a new game';
+    const res = await showResult({
+      again,
+      friend: botFriends()[bot.id] ? undefined : await resultFriend(bot.name),
+      ...(winner === 0
         ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.' }
         : won
           ? { emoji: '🏆', title: 'You win!', text: `You beat ${bot.name}!`, reward: `+${paid || prize} 💎`, win: true }
-          : { emoji: '😅', title: 'Good try!', text: `${bot.name} got ${gameMode} in a row.`, reward: `-${stake} 💎` },
-    );
+          : { emoji: '😅', title: 'Good try!', text: `${bot.name} got ${gameMode} in a row.`, reward: `-${stake} 💎` }),
+    });
     if (!alive) return;
+    if (res === 'again' && wantsRematch && !leaves) {
+      start();
+      return;
+    }
     if (res === 'again') go('/online');
     else go('/');
   }

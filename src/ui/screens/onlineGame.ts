@@ -1,5 +1,7 @@
 // An online match. The server decides everything; this screen shows it and sends our moves.
 // Live updates come through Supabase Realtime, with a slow backup check every few seconds.
+import { faceFor } from '../../game/bots';
+import { resultFriend } from '../profile';
 import { h, toast, errorText, modal } from '../dom';
 import { go } from '../router';
 import { BoardView } from '../boardView';
@@ -71,8 +73,8 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     const looks = boardLooks(profiles[game.player1]?.coin_design, profiles[game.player2 ?? '']?.coin_design);
     view.setLooks(looks);
     cards = new PlayerCards(
-      { face: '😀', name: meP?.username ?? 'You', sub: meP ? `Lv ${levelForXp(meP.xp)}` : '', coin: mine, look: looks[mine] },
-      { face: '😺', name: them?.username ?? 'Player', sub: them ? `Lv ${levelForXp(them.xp)}` : '', coin: theirs, look: looks[theirs] },
+      { face: faceFor(meP?.username ?? 'You'), name: meP?.username ?? 'You', sub: meP ? `Lv ${levelForXp(meP.xp)}` : '', coin: mine, look: looks[mine] },
+      { face: faceFor(them?.username ?? 'Player'), name: them?.username ?? 'Player', sub: them ? `Lv ${levelForXp(them.xp)}` : '', coin: theirs, look: looks[theirs] },
     );
     cards.setMiddle(`${game.stake * 2} 💎`, `${gameMode} in a row`);
     cardsSlot.replaceChildren(cards.el);
@@ -166,13 +168,16 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     api.refreshProfile();
     await new Promise((r) => setTimeout(r, 900));
     if (!alive) return;
-    const res = await showResult(
-      draw
+    const themName = profiles[pidOf(mine === 1 ? 2 : 1) ?? '']?.username;
+    const friend = await resultFriend(themName);
+    const res = await showResult({
+      friend,
+      ...(draw
         ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.', again: 'Play again' }
         : won
           ? { emoji: '🏆', title: 'You win!', text: why[g.end_reason ?? ''] ?? 'Amazing!', reward: `+${g.prize} 💎`, win: true }
-          : { emoji: '😅', title: 'Good try!', text: why[g.end_reason ?? ''] ?? 'You will get them next time!', reward: `-${g.stake} 💎`, again: 'Play again' },
-    );
+          : { emoji: '😅', title: 'Good try!', text: why[g.end_reason ?? ''] ?? 'You will get them next time!', reward: `-${g.stake} 💎`, again: 'Play again' }),
+    });
     if (alive) go(res === 'again' ? '/online' : '/');
   }
 

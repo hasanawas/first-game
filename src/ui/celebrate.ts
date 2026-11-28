@@ -59,6 +59,8 @@ export interface ResultOpts {
   reward?: string;
   again?: string;
   win?: boolean;
+  /** Show "Add as friend" for the other player. */
+  friend?: { name: string; add: () => Promise<string> };
 }
 
 /** Shows the end-of-game card. Resolves 'again' or 'home'. */
@@ -81,6 +83,7 @@ export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
         h('h2', {}, o.title),
         o.text ? h('p', {}, o.text) : null,
         rewardEl,
+        o.friend ? friendBtn(o.friend) : null,
         h(
           'div',
           { class: 'actions' },
@@ -96,6 +99,15 @@ export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
     document.body.append(wrap);
     currentResult = wrap;
   });
+}
+
+function friendBtn(f: NonNullable<ResultOpts['friend']>) {
+  const b = h('button', { class: 'btn friend-btn' }, `➕ Add ${f.name} as a friend`) as HTMLButtonElement;
+  b.onclick = async () => {
+    b.disabled = true;
+    b.textContent = await f.add();
+  };
+  return b;
 }
 
 let currentResult: HTMLElement | null = null;

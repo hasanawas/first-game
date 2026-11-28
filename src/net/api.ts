@@ -244,7 +244,7 @@ export interface Friend {
   status: 'pending' | 'accepted';
   incoming: boolean;
 }
-export const listFriends = () => rpc<Friend[]>('list_friends');
+export const listFriends = async () => (await rpc<Friend[] | null>('list_friends')) ?? [];
 export const addFriend = (username: string) => rpc<'sent' | 'accepted'>('send_friend_request', { friend_username: username });
 export const respondFriend = (id: string, accept: boolean) => rpc<void>('respond_friend_request', { other_id: id, accept });
 export const removeFriend = (id: string) => rpc<void>('remove_friend', { other_id: id });
@@ -290,6 +290,26 @@ export interface PlayerHit {
   username: string;
   xp: number;
   wins: number;
+}
+
+export interface PlayerCard {
+  id: string;
+  username: string;
+  xp: number;
+  wins: number;
+  losses: number;
+  coin_design: string;
+  created_at: string;
+}
+/** A player's public card: level, wins and losses, coin and when they joined. */
+export async function playerCard(username: string): Promise<PlayerCard | null> {
+  const { data, error } = await client()
+    .from('profiles')
+    .select('id, username, xp, wins, losses, coin_design, created_at')
+    .ilike('username', username.replace(/[%_\\]/g, (m) => '\\' + m))
+    .maybeSingle();
+  if (error) throw new Error(friendly(error.message));
+  return (data as PlayerCard | null) ?? null;
 }
 
 /** Players whose name starts with (or contains) the text typed so far. */

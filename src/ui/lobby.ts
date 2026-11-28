@@ -4,6 +4,7 @@ import * as api from '../net/api';
 import { modal, toast, errorText } from './dom';
 import { go } from './router';
 import { play, vibrate } from '../audio';
+import { startBotInvites } from './botInvites';
 
 let lobby: ReturnType<typeof api.joinLobby> | null = null;
 let players: api.LobbyPlayer[] = [];
@@ -25,6 +26,7 @@ export function inviteToLobby(to: string, game: api.Game) {
 
 export function syncLobby() {
   const signedIn = api.online && !!api.me();
+  if (signedIn) startBotInvites();
   if (signedIn && !lobby) {
     lobby = api.joinLobby(
       (list) => {

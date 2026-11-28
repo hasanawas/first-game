@@ -9,13 +9,17 @@ and Android.
   - **6 · Master:** 6 in a row on a 10 × 8 board, 20 seconds per move.
   Two players take turns dropping a coin into a column. The coin falls to the lowest
   empty hole. Line up your coins across, up, or diagonally to win.
-- **How to play:** a short animated guide opens on start and after signing in, with a
-  "Don't show this again" tick box. It can always be opened from the home screen.
+- **Start-up animation:** a gold coin rolls in and COIN CLASH appears while the game loads.
+- **Home screen:** fits on one screen. A board preview of the picked game type, who to play, and one big PLAY button.
+- **How to play:** a short animated guide followed by a two-move practice game, opens on start and after signing in, with
+  a "Don't show this again" tick box. It can always be opened from the home screen.
 - **Coin designs:** everyone starts with classic coins. Bubbles, Star, Heart, Candy, Silver,
   Flower, Gold, Ocean, Platinum, Galaxy and Rainbow unlock at higher levels, or can be
   bought earlier with diamonds.
 - **Play vs Computer:** Easy, Medium and Hard. Works offline. Signed-in players earn diamonds.
-- **Play Online:** quick match with anyone playing the same game type, chat and emojis.
+- **Play Online:** tap PLAY and get matched with a player at your level (same game type).
+  Emojis and ready-made phrases, game requests that can be accepted or turned down,
+  player cards, and "Add as a friend" after every match.
 - **Play Nearby:** two people on one phone, or a private room with a 6-letter code / QR code.
 - **Accounts:** username + password. Diamonds, XP and levels, friends, and weekly,
   monthly and all-time leaderboards.
