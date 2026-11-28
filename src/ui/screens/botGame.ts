@@ -7,7 +7,7 @@ import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
 import { PlayerCards, Countdown } from '../players';
 import { showResult, closeResult } from '../celebrate';
-import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx, setMode, MODES } from '../../game/board';
+import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx, setMode, MODES, ROWS } from '../../game/board';
 import { settings } from '../../settings';
 import { askComputer } from '../../game/aiClient';
 import { resultFriend } from '../profile';
@@ -188,15 +188,15 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     if (mustBlock.includes(best) && Math.random() > 0.35) return best;
     const safe = validColumns(board).filter((c) => {
       if (c === best) return false;
+      // Try it on a copy: would our coin here let the other player win right on top of it?
+      // (Row 0 is the bottom, so the space above is r + 1. This used to look at r - 1 on the
+      // real board and wipe out the coin underneath, which made coins vanish.)
       const r = dropRow(board, c);
-      if (r <= 0) return true;
-      board[idx(r, c)] = me2;
-      const above = idx(r - 1, c);
-      board[above] = you;
-      const gives = winAt(board, r - 1, c);
-      board[above] = 0;
-      board[idx(r, c)] = 0;
-      return !gives;
+      if (r + 1 >= ROWS) return true;
+      const test = board.slice();
+      test[idx(r, c)] = me2;
+      test[idx(r + 1, c)] = you;
+      return !winAt(test, r + 1, c);
     });
     // Prefer columns near the one it meant to play, like a slip of the finger.
     const near = safe.filter((c) => Math.abs(c - best) <= 2);
