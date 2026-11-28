@@ -1,4 +1,4 @@
-// Draws the board for the current mode (7x6, 9x7 or 10x8) and turns taps into column choices.
+// Draws the board for the current mode (7x6, 10x8 or 13x10) and turns taps into column choices.
 // On your turn a coin floats above the board and follows your finger.
 import { Board, COLS, ROWS, idx, Player, dropRow } from '../game/board';
 import { h } from './dom';

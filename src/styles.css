@@ -97,8 +97,10 @@ body::after { top: 62%; left: -260px; transform: scale(.7); animation-duration: 
   padding: 6px 16px calc(env(safe-area-inset-bottom) + 18px);
 }
 /* Screen change animation */
-.screen > * { animation: screen-in .35s cubic-bezier(.2, .9, .3, 1.2) both; }
-@keyframes screen-in { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+.screen > * { animation: screen-in .3s cubic-bezier(.25, .8, .35, 1) both; transform-origin: 50% 0; }
+/* Fade and grow from the top only, so the page never pokes below the window while it appears. */
+@keyframes screen-in { from { opacity: 0; transform: scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .screen > * { animation-duration: .01s; } }
 
 /* ---------- Big candy buttons ---------- */
 .home, .panel { display: flex; flex-direction: column; gap: 14px; }
@@ -951,3 +953,42 @@ input { border: 3px solid var(--navy); background: var(--cream2); box-shadow: no
 .req-track i { display: block; height: 100%; width: 100%; background: var(--red); border-radius: 6px; transition: width .2s linear; }
 .req-secs { font: 16px var(--slab); color: var(--red); min-width: 34px; text-align: right; }
 @media (max-width: 440px) { .topbar .xpbar { display: none; } .topbar .chip { gap: 6px; } }
+/* Inside a game: no top or bottom bar, just the game (Leave is on the game screen). */
+body.in-game #topbar, body.in-game #tabbar { display: none; }
+body.in-game .screen { padding-top: calc(env(safe-area-inset-top) + 10px); padding-bottom: calc(env(safe-area-inset-bottom) + 10px); }
+/* Chat buttons stay on one sliding row each, so they never push the board smaller. */
+.game .emoji-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+.game .emoji { width: 44px; height: 44px; font-size: 22px; flex: none; }
+.game .phrase { height: 40px; flex: none; white-space: nowrap; font-size: 14px; }
+@media (min-width: 900px) {
+  .game .emoji-row { flex-wrap: wrap; overflow: visible; }
+  .game .phrase { height: 38px; }
+}
+/* Chat button and its pop-up box (games with another player) */
+.game-actions .chat-btn { flex: none; }
+.chat-btn.open { background: var(--navy); color: var(--cream2); }
+.chat-box-wrap { position: fixed; inset: 0; z-index: 45; display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(env(safe-area-inset-bottom) + 76px); background: #2b211a33; animation: fade .15s both; }
+.chat-box { width: 100%; max-width: 420px; background: var(--cream2); border: 3px solid var(--navy); border-radius: 16px; box-shadow: 4px 4px 0 var(--navy); padding: 12px; display: flex; flex-direction: column; gap: 10px; animation: result-in .3s cubic-bezier(.2, 1.4, .4, 1) both; }
+.chat-emojis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.chat-emojis .emoji { width: auto; height: 46px; font-size: 24px; }
+.chat-phrases { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-phrases .phrase { height: 40px; font-size: 14px; }
+@media (max-width: 899px) {
+  /* Games on phones: use nearly the full width for the board. */
+  body.in-game .screen { padding-left: 8px; padding-right: 8px; }
+  body.in-game .board-wrap { --cell: min(calc((100vw - 30px) / var(--cols, 9)), 70px); }
+  body.in-game .board { padding: 4px; border-radius: 16px; }
+}
+@media (max-width: 899px) {
+  /* Player cards on phones: face + name only, so the name has room. */
+  .players .pcard .pscore { display: none; }
+  .players .pcard .pname { font-size: 15px; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  .players .pcard .secs { font-size: 12px; }
+  /* Keep the game in the middle of the screen when the board leaves spare height. */
+  body.in-game .screen { display: flex; flex-direction: column; }
+  body.in-game .game { flex: 1; justify-content: center; }
+}
+/* Very narrow phones (320px): just the coin logo, so the diamonds chip fits. */
+@media (max-width: 360px) {
+  .topbar .logo-word { display: none; }
+}

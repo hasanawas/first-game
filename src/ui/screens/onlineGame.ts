@@ -10,7 +10,7 @@ import { PlayerCards, Countdown } from '../players';
 import { showResult, closeResult } from '../celebrate';
 import * as api from '../../net/api';
 import { play, vibrate } from '../../audio';
-import { CHAT_EMOJIS, CHAT_PHRASES } from '../../game/chat';
+import { chatButton } from '../chatButton';
 import { levelForXp } from '../../game/progress';
 import { boardLooks } from '../../game/coins';
 import { Player, Mode, MODES, isMode, setMode, modeOfBoard } from '../../game/board';
@@ -56,9 +56,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
       cardsSlot,
       h('div', { class: 'status-row' }, buddy.el, status),
       h('div', { class: 'board-area', style: { position: 'relative' } }, view.el, bubbles),
-      h('div', { class: 'emoji-row', 'aria-label': 'Send an emoji' }, ...CHAT_EMOJIS.map((e) => h('button', { class: 'emoji', onclick: () => chat(e, 'emoji') }, e))),
-      h('div', { class: 'emoji-row', 'aria-label': 'Send a message' }, ...CHAT_PHRASES.map((t) => h('button', { class: 'phrase', onclick: () => chat(t, 'text') }, t))),
-      h('div', { class: 'game-actions' }, leaveBtn),
+      h('div', { class: 'game-actions' }, leaveBtn, chatButton((b, k) => chat(b, k))),
     ),
   );
 

@@ -70,7 +70,7 @@ begin
   end loop;
   perform pg_temp.check(g.status = 'finished' and g.winner = 1 and g.end_reason = 'line', 'alice wins');
   perform pg_temp.check(array_length(g.win_cells, 1) = 5, 'win cells returned');
-  perform pg_temp.check(array_length(g.board, 1) = 63, 'board is 9 x 7');
+  perform pg_temp.check(array_length(g.board, 1) = 80, 'board is 10 x 8');
 end $$;
 select pg_temp.check((select diamonds from profiles where username = 'Alice') = 60, 'winner got 20');
 select pg_temp.check((select diamonds from profiles where username = 'bob_99') = 40, 'loser keeps 40');
@@ -109,7 +109,7 @@ end $$;
 select pg_temp.check((select diamonds from profiles where username = 'Alice') = 70, 'forfeit pays the winner');
 select pg_temp.check((select diamonds from profiles where username = 'carol') = 40, 'leaver lost entry');
 
-\echo '- turn timer: auto move, and losing after 3 timeouts in a row'
+\echo '- turn timer: running out of time loses the game'
 do $$
 declare g games;
 begin
@@ -118,21 +118,12 @@ begin
   perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
   g := join_room(g.code);
   g := claim_timeout(g.id);
-  perform pg_temp.check(coalesce(array_length(g.moves, 1), 0) = 0, 'no auto move before the deadline');
+  perform pg_temp.check(g.status = 'active', 'nothing happens before the deadline');
   reset role;
   update games set turn_deadline = now() - interval '1 second' where id = g.id;
   set role authenticated;
   g := claim_timeout(g.id);
-  perform pg_temp.check(array_length(g.moves, 1) = 1 and g.turn = 2, 'auto move played for Alice');
-  perform pg_temp.check(g.timeouts[1] = 1, 'timeout counted');
-  for i in 1..2 loop
-    g := make_move(g.id, 8);             -- Bob moves
-    reset role;
-    update games set turn_deadline = now() - interval '1 second' where id = g.id;
-    set role authenticated;
-    g := claim_timeout(g.id);
-  end loop;
-  perform pg_temp.check(g.status = 'finished' and g.winner = 2 and g.end_reason = 'timeout', 'AFK player loses');
+  perform pg_temp.check(g.status = 'finished' and g.winner = 2 and g.end_reason = 'timeout', 'time up: the other player wins');
 end $$;
 
 \echo '- practice wins vs computer pay diamonds once, only for real wins'
@@ -329,7 +320,7 @@ begin
   perform pg_temp.check(find_match(4) is null, 'bob (mode 4) is not matched with alice (mode 6)');
   perform cancel_match();
   g := find_match(6);
-  perform pg_temp.check(g.status = 'active' and g.mode = 6 and array_length(g.board, 1) = 80, '6 game on a 10x8 board');
+  perform pg_temp.check(g.status = 'active' and g.mode = 6 and array_length(g.board, 1) = 130, '6 game on a 13x10 board');
   perform pg_temp.check(g.turn_deadline > now() + interval '20 seconds', 'first move gets 20 s + 3');
   -- Alice (player 1) lines up 0..5 on the bottom row; Bob stacks on column 9.
   for i in 0..5 loop

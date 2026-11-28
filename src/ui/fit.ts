@@ -19,9 +19,16 @@ function shrinkBoard(board: HTMLElement) {
     if (!hole || !column) return;
     const cell = hole.offsetHeight;
     const rows = column.children.length;
-    const next = Math.max(20, Math.floor(cell - over / (rows + 0.95)) - 1);
+    const next = Math.max(24, Math.floor(cell - over / (rows + 0.95)) - 1);
     if (next >= cell) return;
+    const before = board.style.getPropertyValue('--cell');
     board.style.setProperty('--cell', `${next}px`);
+    // If a smaller board didn't help (something else is too tall), keep the bigger board.
+    if (overflow() >= over) {
+      if (before) board.style.setProperty('--cell', before);
+      else board.style.removeProperty('--cell');
+      return;
+    }
   }
 }
 
@@ -59,14 +66,13 @@ export function fitScreen(full = true) {
 export function startFitting() {
   const root = document.getElementById('screen')!;
   window.addEventListener('resize', () => fitScreen(true));
-  // The screen slides in for .35s; fit again once it has settled.
-  window.addEventListener('hashchange', () => setTimeout(() => fitScreen(true), 450));
   const grew = new ResizeObserver(() => {
     if (!fitting && overflow() > 0) fitScreen(false);
   });
   new MutationObserver(() => {
     grew.disconnect();
     if (root.firstElementChild) grew.observe(root.firstElementChild);
-    fitScreen(true);
+    // Fit right away, before the new page is first drawn, so it never shows big and then jumps smaller.
+    fit(true);
   }).observe(root, { childList: true });
 }

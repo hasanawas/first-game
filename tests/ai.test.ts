@@ -35,7 +35,7 @@ describe('computer opponent', () => {
   });
 
   it('always returns a legal column', () => {
-    const b = fromMoves([4, 4, 4, 4, 4, 4, 4]);
+    const b = fromMoves([4, 4, 4, 4, 4, 4, 4, 4]); // column 4 is full (8 rows)
     for (const lvl of ['easy', 'medium', 'hard'] as const) {
       expect(chooseMove(b, 1, lvl)).not.toBe(4);
     }
