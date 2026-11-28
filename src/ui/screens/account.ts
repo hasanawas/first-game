@@ -10,6 +10,12 @@ import { syncLobby } from '../lobby';
 
 export function loginScreen(root: HTMLElement) {
   if (!api.online) return go('/');
+  if (api.me()) {
+    const back = sessionStorage.getItem('afterLogin');
+    sessionStorage.removeItem('afterLogin');
+    location.hash = back || '#/';
+    return;
+  }
   let creating = false;
   const user = h('input', { placeholder: 'Your player name', maxLength: 16, autocomplete: 'username', autocapitalize: 'off', required: true });
   const pass = h('input', { type: 'password', placeholder: 'Password', minLength: 6, autocomplete: 'current-password', required: true });

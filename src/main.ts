@@ -6,6 +6,7 @@ import { homeScreen, practiceScreen, nearbyScreen } from './ui/screens/home';
 import { localGameScreen } from './ui/screens/localGame';
 import { onlineScreen, roomScreen, joinLinkScreen } from './ui/screens/online';
 import { onlineGameScreen } from './ui/screens/onlineGame';
+import { botGameScreen } from './ui/screens/botGame';
 import { leadersScreen, friendsScreen } from './ui/screens/social';
 import { loginScreen, settingsScreen } from './ui/screens/account';
 import { initAuth } from './net/api';
@@ -21,6 +22,7 @@ route('online', onlineScreen);
 route('room', roomScreen);
 route('join', joinLinkScreen);
 route('game', onlineGameScreen);
+route('match', botGameScreen);
 route('leaders', leadersScreen);
 route('friends', friendsScreen);
 route('login', loginScreen);
@@ -35,12 +37,9 @@ document.addEventListener('pointerdown', (e) => {
 
 (async () => {
   mountTopbar(document.getElementById('topbar')!);
-  render();
-  try {
-    await initAuth();
-  } catch {
-    /* offline: the game still works */
-  }
+  // Find out who is signed in first (usually instant), so links to online screens
+  // don't bounce to the sign-in page. Never wait more than 2.5 s (slow internet).
+  await Promise.race([initAuth().catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
   render();
   syncLobby();
   checkDailyReward();
