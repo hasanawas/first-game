@@ -14,6 +14,10 @@ export class BoardView {
   private board: Board | null = null;
   private ghostCol = COLS >> 1;
   private looks: Record<Player, string> = { 1: 'red', 2: 'yellow' };
+  // When the newest coin finishes falling. The next player's waiting coin stays hidden
+  // until then, so it never covers (or looks like it swallows) a coin that is still falling.
+  private dropEnds = 0;
+  private ghostTimer = 0;
 
   constructor(private onColumn: (col: number) => void) {
     this.board_el = h('div', { class: 'board', role: 'grid', 'aria-label': 'Game board' });
@@ -88,13 +92,22 @@ export class BoardView {
     this.turn = turn;
     this.board_el.classList.toggle('my-turn', on);
     this.ghost.className = `drop-coin p${turn} d-${this.looks[turn]}`;
-    this.ghost.hidden = !on;
-    if (on) requestAnimationFrame(this.placeGhost);
-    else this.board_el.querySelectorAll('.column.hover').forEach((c) => c.classList.remove('hover'));
+    clearTimeout(this.ghostTimer);
+    this.ghost.hidden = true;
+    if (on) {
+      const wait = Math.max(0, this.dropEnds - performance.now());
+      const show = () => {
+        if (!this.enabled) return;
+        this.placeGhost();
+        this.ghost.hidden = false;
+      };
+      if (wait > 0) this.ghostTimer = window.setTimeout(show, wait);
+      else requestAnimationFrame(show);
+    } else this.board_el.querySelectorAll('.column.hover').forEach((c) => c.classList.remove('hover'));
   }
 
   /** Update to a new board. New coins fall in with a bounce. */
-  setBoard(board: Board) {
+  setBoard(board: Board, animate = true) {
     this.board = board;
     for (let i = 0; i < board.length; i++) {
       if (board[i] === this.shown[i]) continue;
@@ -103,8 +116,17 @@ export class BoardView {
       if (board[i] !== 0) {
         const row = Math.floor(i / COLS);
         const coin = h('div', { class: `coin p${board[i]} d-${this.looks[board[i] as Player]}` });
-        coin.style.setProperty('--fall', String(ROWS - row + 0.6));
-        coin.style.setProperty('--dur', `${0.22 + (ROWS - row) * 0.055}s`);
+        if (animate) {
+          const dur = 0.22 + (ROWS - row) * 0.055;
+          coin.classList.add('falling');
+          coin.style.setProperty('--fall', String(ROWS - row + 0.6));
+          coin.style.setProperty('--dur', `${dur}s`);
+          // Once it has landed it goes back to a plain coin, so nothing can replay or hide it.
+          coin.addEventListener('animationend', (e) => {
+            if (e.animationName === 'land') coin.classList.remove('falling');
+          });
+          this.dropEnds = Math.max(this.dropEnds, performance.now() + dur * 1000);
+        }
         cell.append(coin);
       }
       this.shown[i] = board[i];
@@ -113,9 +135,13 @@ export class BoardView {
 
   /** Which coin design each player uses (see boardLooks in game/coins.ts). */
   setLooks(looks: Record<Player, string>) {
+    const same = looks[1] === this.looks[1] && looks[2] === this.looks[2];
     this.looks = looks;
-    this.shown.fill(-1);
-    if (this.board) this.setBoard(this.board);
+    if (!same && this.board) {
+      // Redraw the coins already on the board in their new look, without dropping them again.
+      this.shown.fill(-1);
+      this.setBoard(this.board, false);
+    }
     this.ghost.className = `drop-coin p${this.turn} d-${looks[this.turn]}`;
   }
 
@@ -137,6 +163,7 @@ export class BoardView {
   }
 
   destroy() {
+    clearTimeout(this.ghostTimer);
     window.removeEventListener('resize', this.placeGhost);
   }
 }
