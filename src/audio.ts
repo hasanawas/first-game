@@ -132,6 +132,14 @@ function shaker(at: number, vol: number) {
   src.start(at);
 }
 
+// No background music while a game is being played (only on the menus).
+const GAME_PAGES = ['play', 'match', 'game', 'room'];
+const inGame = () => GAME_PAGES.includes(location.hash.replace(/^#\/?/, '').split('/')[0]);
+window.addEventListener('hashchange', () => {
+  if (inGame()) stopMusic();
+  else if (settings.music && ctx?.state === 'running') startMusic();
+});
+
 const musicListeners: ((on: boolean) => void)[] = [];
 /** Run cb whenever music is switched on or off (e.g. to update a mute button). */
 export function onMusicChange(cb: (on: boolean) => void) {
@@ -150,6 +158,7 @@ export function setMusic(on: boolean) {
 }
 
 export function startMusic() {
+  if (inGame()) return;
   const c = ac();
   if (!c || !musicGain || musicTimer !== undefined) return;
   // Fade in gently instead of starting loud.
@@ -159,7 +168,7 @@ export function startMusic() {
   let next = c.currentTime + 0.1;
   let step = 0;
   const schedule = () => {
-    if (!settings.music) return stopMusic();
+    if (!settings.music || inGame()) return stopMusic();
     while (next < c.currentTime + 1.2) {
       const bar = BARS[Math.floor(step / 8) % 4];
       const beat = step % 8;
