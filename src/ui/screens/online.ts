@@ -32,7 +32,7 @@ export function needOnline(root: HTMLElement, back = '/'): boolean {
   return true;
 }
 
-export function onlineScreen(root: HTMLElement) {
+export function onlineScreen(root: HTMLElement, params: string[] = []) {
   if (!needOnline(root)) return;
   let searching = false;
   let timer: number | undefined;
@@ -112,6 +112,9 @@ export function onlineScreen(root: HTMLElement) {
     matchBtn.querySelector('b')!.textContent = 'Cancel';
     poll();
   }
+
+  // From the home PLAY button: start looking right away.
+  if (params[0] === 'go') setTimeout(() => alive && !searching && toggle(), 300);
 
   return () => {
     alive = false;

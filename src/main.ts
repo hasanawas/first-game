@@ -39,6 +39,21 @@ document.addEventListener('pointerdown', (e) => {
   if ((e.target as HTMLElement).closest?.('button')) play('click');
 });
 
+// The start-up screen in index.html: a coin rolls in, COIN CLASH arrives, then it fades away.
+const splashDone = new Promise<void>((resolve) => {
+  const el = document.getElementById('splash');
+  if (!el) return resolve();
+  const hide = () => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 500);
+    resolve();
+  };
+  // A tap skips it.
+  el.addEventListener('pointerdown', hide, { once: true });
+  window.addEventListener('load', () => setTimeout(hide, Math.max(0, 3100 - performance.now())), { once: true });
+  setTimeout(hide, 6000); // never stay longer than this
+});
+
 (async () => {
   mountTopbar(document.getElementById('topbar')!);
   // Find out who is signed in first (usually instant), so links to online screens
@@ -48,6 +63,8 @@ document.addEventListener('pointerdown', (e) => {
   watchLevelUps();
   coinConfig().then(applyCoinConfig).catch(() => {});
   syncLobby();
+  // Let the start-up animation finish (about 3 seconds), then show the home screen.
+  await splashDone;
   checkDailyReward();
   maybeShowGuide();
 })();
