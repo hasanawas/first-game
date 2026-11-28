@@ -5,7 +5,10 @@ import * as api from '../../net/api';
 import { needOnline } from './online';
 import { backBtn } from './home';
 import { inviteToLobby } from '../lobby';
-import { levelForXp } from '../../game/progress';
+import { levelForXp, xpForLevel } from '../../game/progress';
+import { allBots, botFriends, botsOnlineNow, setBotFriend, askBotFriend, searchBots, faceFor, Bot } from '../../game/bots';
+import { showProfile } from '../profile';
+import { playBot } from '../botInvites';
 
 export function leadersScreen(root: HTMLElement) {
   if (!api.online) return void needOnline(root);
@@ -84,26 +87,43 @@ export function friendsScreen(root: HTMLElement) {
     }
     friendIds = new Set(friends.map((f) => f.id));
     list.replaceChildren();
-    if (!friends.length) list.append(h('div', { class: 'note' }, 'No friends yet. Search for a name above! 👆'));
-    for (const f of friends) {
+    // Friends among the players you met in matches.
+    const bf = botFriends();
+    const onlineIds = new Set(botsOnlineNow().filter((b) => !b.busy).map((b) => b.id));
+    const people: { f: api.Friend; bot?: Bot }[] = friends.map((f) => ({ f }));
+    for (const b of allBots()) {
+      const st = bf[b.id];
+      if (!st) continue;
+      friendIds.add(b.id);
+      people.push({ bot: b, f: { id: b.id, username: b.name, level: b.lvl, status: st === 'yes' ? 'accepted' : 'pending', incoming: st === 'in' } });
+    }
+    // Requests first, then friends who are online.
+    people.sort((x, y) => Number(y.f.incoming && y.f.status === 'pending') - Number(x.f.incoming && x.f.status === 'pending'));
+    if (!people.length) list.append(h('div', { class: 'note' }, 'No friends yet. Search for a name above! 👆'));
+    for (const { f, bot } of people) {
+      const play = () => (bot ? playBot(bot) : challenge(f.username, f.id));
+      const remove = () => (bot ? (setBotFriend(bot.id, null), draw()) : api.removeFriend(f.id).then(draw));
+      const answer = (yes: boolean) => (bot ? (setBotFriend(bot.id, yes ? 'yes' : null), draw()) : api.respondFriend(f.id, yes).then(draw));
       const actions =
         f.status === 'accepted'
           ? [
-              h('button', { class: 'btn small primary', onclick: () => challenge(f.username, f.id) }, '🎮 Play'),
-              h('button', { class: 'btn small', 'aria-label': `Remove ${f.username}`, onclick: () => api.removeFriend(f.id).then(draw) }, '✕'),
+              h('button', { class: 'btn small primary', onclick: play }, '🎮 Play'),
+              h('button', { class: 'btn small', 'aria-label': `Remove ${f.username}`, onclick: remove }, '✕'),
             ]
           : f.incoming
             ? [
-                h('button', { class: 'btn small primary', onclick: () => api.respondFriend(f.id, true).then(draw) }, '✓ Yes'),
-                h('button', { class: 'btn small', onclick: () => api.respondFriend(f.id, false).then(draw) }, '✕'),
+                h('button', { class: 'btn small primary', onclick: () => answer(true) }, '✓ Yes'),
+                h('button', { class: 'btn small', onclick: () => answer(false) }, '✕'),
               ]
             : [h('small', { class: 'muted' }, 'Asked ⏳')];
+      const open = () => showProfile(f.username, { canPlay: f.status === 'accepted' }).then((r) => (r === 'play' ? play() : draw()));
+      const dot = bot && f.status === 'accepted' ? (onlineIds.has(bot.id) ? ' 🟢' : '') : '';
       list.append(
         h(
           'div',
           { class: 'row' },
-          h('span', { class: 'avatar' }, f.status === 'accepted' ? '😀' : '💌'),
-          h('span', { class: 'name' }, f.username, h('small', {}, f.incoming && f.status === 'pending' ? ' wants to be friends' : ` · Lv ${f.level}`)),
+          h('span', { class: 'avatar', onclick: open }, f.status === 'accepted' ? faceFor(f.username) : '💌'),
+          h('span', { class: 'name', onclick: open }, f.username, h('small', {}, f.incoming && f.status === 'pending' ? ' wants to be friends' : ` · Lv ${f.level}${dot}`)),
           ...actions,
         ),
       );
@@ -121,19 +141,27 @@ export function friendsScreen(root: HTMLElement) {
     }
     results.replaceChildren(h('div', { class: 'spinner' }));
     try {
-      const hits = await api.searchPlayers(q);
+      const real = await api.searchPlayers(q);
       if (seq !== searchSeq) return; // a newer search is on its way
+      const lower = q.toLowerCase();
+      const hits: (api.PlayerHit & { bot?: Bot })[] = [
+        ...real,
+        ...searchBots(q).map((b) => ({ id: b.id, username: b.name, xp: xpForLevel(b.lvl), wins: b.wins, bot: b })),
+      ]
+        .sort((a, b) => Number(!a.username.toLowerCase().startsWith(lower)) - Number(!b.username.toLowerCase().startsWith(lower)))
+        .slice(0, 12);
       results.replaceChildren();
       if (!hits.length) results.append(h('div', { class: 'note' }, `No player called “${q}” 🤔`));
       for (const p of hits) {
         const isFriend = friendIds.has(p.id);
+        const playHit = () => (p.bot ? playBot(p.bot) : challenge(p.username, p.id));
         results.append(
           h(
             'div',
             { class: 'row' },
-            h('span', { class: 'avatar' }, '😀'),
-            h('span', { class: 'name' }, p.username, h('small', {}, ` · Lv ${levelForXp(p.xp)} · ${p.wins} wins`)),
-            h('button', { class: 'btn small', onclick: () => challenge(p.username, p.id) }, '🎮'),
+            h('span', { class: 'avatar', onclick: () => showProfile(p.username).then((r) => (r === 'play' ? playHit() : draw())) }, faceFor(p.username)),
+            h('span', { class: 'name', onclick: () => showProfile(p.username).then((r) => (r === 'play' ? playHit() : draw())) }, p.username, h('small', {}, ` · Lv ${p.bot ? p.bot.lvl : levelForXp(p.xp)} · ${p.wins} wins`)),
+            h('button', { class: 'btn small', onclick: () => playHit() }, '🎮'),
             isFriend
               ? h('small', { class: 'muted' }, 'Friend ✓')
               : h(
@@ -141,6 +169,11 @@ export function friendsScreen(root: HTMLElement) {
                   {
                     class: 'btn small primary',
                     onclick: async () => {
+                      if (p.bot) {
+                        askBotFriend(p.bot);
+                        toast(`Friend request sent to ${p.username}`);
+                        return draw();
+                      }
                       try {
                         const r = await api.addFriend(p.username);
                         toast(r === 'accepted' ? `You and ${p.username} are friends! 🎉` : `Friend request sent to ${p.username}`);

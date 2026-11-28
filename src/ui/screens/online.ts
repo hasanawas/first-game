@@ -7,9 +7,8 @@ import { go } from '../router';
 import * as api from '../../net/api';
 import { play } from '../../audio';
 import { bigBtn, backBtn, modeSwitch } from './home';
-import { botsOnlineNow, botNearLevel, Bot } from '../../game/bots';
+import { botNearLevel } from '../../game/bots';
 import { levelForXp } from '../../game/progress';
-import { watchPlayers, inviteToLobby } from '../lobby';
 
 /** Shows a message and returns false if the player can't use online features yet. */
 export function needOnline(root: HTMLElement, back = '/'): boolean {
@@ -43,8 +42,7 @@ export function onlineScreen(root: HTMLElement) {
   const info = h('div', { class: 'note' }, 'Entry 10 💎 · Winner gets 20 💎');
   api.economy().then((e) => (info.textContent = `Entry ${e.pvp_entry} 💎 · Winner gets ${e.pvp_prize} 💎`));
   const status = h('div', { class: 'searching', hidden: true }, h('div', { class: 'spinner' }), h('span', {}, 'Finding a player…'));
-  const matchBtn = bigBtn('⚡', 'Quick match', 'Play the next free player', 'green', () => toggle());
-  const list = h('div', { class: 'list' });
+  const matchBtn = bigBtn('⚡', 'Find a player', 'We match you with someone at your level', 'green', () => toggle());
 
   root.append(
     h(
@@ -55,56 +53,11 @@ export function onlineScreen(root: HTMLElement) {
       matchBtn,
       status,
       info,
-      h('h2', { class: 'section' }, '🟢 Online now'),
-      list,
+      bigBtn('👥', 'Play a friend', 'Send a game request to a friend', 'white', () => go('/friends')),
       bigBtn('🔢', 'Play with a code', 'Make or join a private room', 'white', () => go('/room')),
       backBtn('/'),
     ),
   );
-
-  const shownBots = botsOnlineNow();
-  const drawList = (people: api.LobbyPlayer[]) => {
-    const row = (name: string, lvl: number, onPlay: () => void) =>
-      h(
-        'div',
-        { class: 'row' },
-        h('span', { class: 'avatar' }, '😀'),
-        h('span', { class: 'name' }, name, h('small', {}, ` · Lv ${lvl}`)),
-        h('button', { class: 'btn small primary', onclick: onPlay }, 'Play'),
-      );
-    const all = [
-      ...people.map((pl) => ({ lvl: levelForXp(pl.xp), el: row(pl.username, levelForXp(pl.xp), () => challenge(pl)) })),
-      ...shownBots.map((b) => ({ lvl: b.lvl, el: row(b.name, b.lvl, () => challengeBot(b)) })),
-    ].sort((a, b) => a.lvl - b.lvl);
-    list.replaceChildren(...all.map((x) => x.el));
-  };
-  const stopWatching = watchPlayers(drawList);
-
-  // Computer players accept after a short moment, like a person would.
-  let joining = false;
-  async function challengeBot(b: Bot) {
-    if (joining) return;
-    joining = true;
-    toast(`Invite sent to ${b.name}!`);
-    status.hidden = false;
-    status.querySelector('span')!.textContent = `Waiting for ${b.name}…`;
-    await new Promise((r) => setTimeout(r, 1200 + Math.random() * 2300));
-    joining = false;
-    if (!alive) return;
-    play('coins');
-    go(`/match/${b.id}`);
-  }
-
-  async function challenge(pl: api.LobbyPlayer) {
-    try {
-      const g = await api.createRoom(pl.username, settings.mode);
-      inviteToLobby(pl.id, g);
-      toast(`Invite sent to ${pl.username}!`);
-      go(g.status === 'active' ? `/game/${g.id}` : `/room/wait/${g.id}`);
-    } catch (e) {
-      toast(errorText(e));
-    }
-  }
 
   api.currentGame().then((g) => {
     if (g?.status === 'active') go(`/game/${g.id}`);
@@ -131,7 +84,10 @@ export function onlineScreen(root: HTMLElement) {
       if (!alive) return;
       const b = botNearLevel(levelForXp(api.me()?.xp ?? 0));
       play('coins');
-      toast(`Player found: ${b.name}!`);
+      status.hidden = false;
+      status.querySelector('span')!.textContent = `Player found: ${b.name}! 🎉`;
+      await new Promise((r) => setTimeout(r, 1300));
+      if (!alive) return;
       return go(`/match/${b.id}`);
     }
     timer = window.setTimeout(poll, 2000);
@@ -141,7 +97,7 @@ export function onlineScreen(root: HTMLElement) {
     searching = false;
     clearTimeout(timer);
     status.hidden = true;
-    matchBtn.querySelector('b')!.textContent = 'Quick match';
+    matchBtn.querySelector('b')!.textContent = 'Find a player';
   }
 
   function toggle() {
@@ -161,7 +117,6 @@ export function onlineScreen(root: HTMLElement) {
     alive = false;
     if (searching) api.cancelMatch();
     stop();
-    stopWatching();
   };
 }
 
