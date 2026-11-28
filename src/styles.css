@@ -268,14 +268,20 @@ input:focus { border-color: var(--purple); }
 }
 .coin {
   position: absolute; inset: 7%; border-radius: 50%; z-index: 2; container-type: inline-size;
-  animation: fall var(--dur, .4s) cubic-bezier(.5, 0, 1, 1), land .45s cubic-bezier(.3, 1.8, .5, 1) var(--dur, .4s);
+  /* Keeps the coin on its own layer: some Android phones and iPhones otherwise lose
+     round, moving coins for a moment while they fall. */
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+}
+.coin.falling {
+  z-index: 5; will-change: transform;
+  animation: fall var(--dur, .4s) cubic-bezier(.5, 0, 1, 1) both, land .45s cubic-bezier(.3, 1.8, .5, 1) var(--dur, .4s);
 }
 .coin.p1 { background: radial-gradient(circle at 34% 28%, var(--p1-light), var(--p1) 42%, var(--p1-dark)); }
 .coin.p2 { background: radial-gradient(circle at 34% 28%, var(--p2-light), var(--p2) 42%, var(--p2-dark)); }
 .coin::after { content: ''; position: absolute; inset: 20%; border-radius: 50%; border: 3px solid #ffffff66; }
 @keyframes fall { from { transform: translateY(calc(var(--fall) * -100% - var(--fall) * 20%)); } }
 @keyframes land { 0% { transform: translateY(0) scale(1.15, .82); } 40% { transform: translateY(-14%) scale(.95, 1.06); } 70% { transform: translateY(0) scale(1.03, .97); } 100% { transform: none; } }
-.board.done .coin:not(.win) { opacity: .4; transition: opacity .5s; }
+.board.done .coin:not(.win) { opacity: .7; transition: opacity .5s; }
 .coin.win { animation: win-glow .6s ease-in-out infinite alternate; box-shadow: 0 0 0 4px #fff, 0 0 22px 6px #fff; z-index: 3; }
 @keyframes win-glow { to { transform: scale(1.14); } }
 
