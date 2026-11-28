@@ -1,4 +1,4 @@
-// Draws the 7x6 board and turns taps into column choices.
+// Draws the 9x7 board and turns taps into column choices.
 // On your turn a coin floats above the board and follows your finger.
 import { Board, COLS, ROWS, idx, Player, dropRow } from '../game/board';
 import { h } from './dom';
@@ -12,10 +12,12 @@ export class BoardView {
   private enabled = false;
   private turn: Player = 1;
   private board: Board | null = null;
-  private ghostCol = 3;
+  private ghostCol = COLS >> 1;
+  private looks: Record<Player, string> = { 1: 'red', 2: 'yellow' };
 
   constructor(private onColumn: (col: number) => void) {
     this.board_el = h('div', { class: 'board', role: 'grid', 'aria-label': 'Game board' });
+    this.board_el.style.setProperty('--cols', String(COLS));
     this.ghost = h('div', { class: 'drop-coin p1', hidden: true, 'aria-hidden': 'true' });
     this.el = h('div', { class: 'board-wrap' }, this.ghost, this.board_el);
     for (let col = 0; col < COLS; col++) {
@@ -72,7 +74,7 @@ export class BoardView {
     this.enabled = on;
     this.turn = turn;
     this.board_el.classList.toggle('my-turn', on);
-    this.ghost.className = `drop-coin p${turn}`;
+    this.ghost.className = `drop-coin p${turn} d-${this.looks[turn]}`;
     this.ghost.hidden = !on;
     if (on) requestAnimationFrame(this.placeGhost);
     else this.board_el.querySelectorAll('.column.hover').forEach((c) => c.classList.remove('hover'));
@@ -87,13 +89,21 @@ export class BoardView {
       cell.innerHTML = '';
       if (board[i] !== 0) {
         const row = Math.floor(i / COLS);
-        const coin = h('div', { class: `coin p${board[i]}` });
+        const coin = h('div', { class: `coin p${board[i]} d-${this.looks[board[i] as Player]}` });
         coin.style.setProperty('--fall', String(ROWS - row + 0.6));
         coin.style.setProperty('--dur', `${0.22 + (ROWS - row) * 0.055}s`);
         cell.append(coin);
       }
       this.shown[i] = board[i];
     }
+  }
+
+  /** Which coin design each player uses (see boardLooks in game/coins.ts). */
+  setLooks(looks: Record<Player, string>) {
+    this.looks = looks;
+    this.shown.fill(-1);
+    if (this.board) this.setBoard(this.board);
+    this.ghost.className = `drop-coin p${this.turn} d-${looks[this.turn]}`;
   }
 
   highlight(cells: number[]) {

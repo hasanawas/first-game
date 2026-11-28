@@ -14,7 +14,7 @@ function play(a: Difficulty, b: Difficulty, seed: number): 0 | 1 | 2 {
   let board: Board = emptyBoard();
   let p: Player = 1;
   for (;;) {
-    const col = chooseMove(board, p, p === 1 ? a : b, rng);
+    const col = chooseMove(board, p, p === 1 ? a : b, rng, 120); // shorter thinking keeps tests quick
     board = drop(board, col, p).board;
     const w = findWinner(board);
     if (w) return w.winner;
@@ -25,17 +25,19 @@ function play(a: Difficulty, b: Difficulty, seed: number): 0 | 1 | 2 {
 
 describe('computer opponent', () => {
   it('medium and hard take an immediate win', () => {
-    const b = fromMoves([0, 6, 1, 6, 2]); // P2 to move; P1 threatens col 3
-    const winBoard = fromMoves([0, 6, 1, 6, 2, 5]); // P1 to move, can win at 3
-    expect(chooseMove(winBoard, 1, 'medium')).toBe(3);
-    expect(chooseMove(winBoard, 1, 'hard')).toBe(3);
-    expect(chooseMove(b, 2, 'hard')).toBe(3); // and blocks
+    // P1 has 1,2,3,4 on the bottom row; columns 0 and 5 both win.
+    const winBoard = fromMoves([1, 8, 2, 8, 3, 7, 4, 7]); // P1 to move
+    expect([0, 5]).toContain(chooseMove(winBoard, 1, 'medium'));
+    expect([0, 5]).toContain(chooseMove(winBoard, 1, 'hard'));
+    // P1 has 0,1,2,3: only column 4 stops them.
+    const b = fromMoves([0, 8, 1, 8, 2, 7, 3]); // P2 to move
+    expect(chooseMove(b, 2, 'hard')).toBe(4); // and blocks
   });
 
   it('always returns a legal column', () => {
-    const b = fromMoves([3, 3, 3, 3, 3, 3]);
+    const b = fromMoves([4, 4, 4, 4, 4, 4, 4]);
     for (const lvl of ['easy', 'medium', 'hard'] as const) {
-      expect(chooseMove(b, 1, lvl)).not.toBe(3);
+      expect(chooseMove(b, 1, lvl)).not.toBe(4);
     }
   });
 

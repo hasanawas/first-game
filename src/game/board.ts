@@ -1,12 +1,15 @@
 // Pure game rules for Coin Clash. No UI code here, so it is easy to test
 // and the same rules are mirrored on the server (supabase/migrations).
 //
-// The board is 7 columns x 6 rows stored in a flat array of 42 cells.
+// The board is 9 columns x 7 rows stored in a flat array of 63 cells.
+// Get 5 coins in a row (across, up or diagonal) to win.
 // index = row * COLS + col, where row 0 is the BOTTOM row.
 // A cell holds 0 (empty), 1 (player one) or 2 (player two).
 
-export const COLS = 7;
-export const ROWS = 6;
+export const COLS = 9;
+export const ROWS = 7;
+/** How many coins in a row you need to win. */
+export const WIN = 5;
 export const CELLS = COLS * ROWS;
 
 export type Player = 1 | 2;
@@ -15,7 +18,7 @@ export type Board = Cell[];
 
 export interface WinResult {
   winner: Player;
-  cells: number[]; // indexes of the (at least) four winning cells
+  cells: number[]; // indexes of the (at least) five winning cells
 }
 
 export const idx = (row: number, col: number) => row * COLS + col;
@@ -61,7 +64,7 @@ const DIRS: [number, number][] = [
   [1, -1], // diagonal \
 ];
 
-/** Check whether the coin at (row,col) completes a line of four or more. */
+/** Check whether the coin at (row,col) completes a line of five or more. */
 export function winAt(board: Board, row: number, col: number): WinResult | null {
   const p = board[idx(row, col)];
   if (p === 0) return null;
@@ -76,7 +79,7 @@ export function winAt(board: Board, row: number, col: number): WinResult | null 
         c += dc * sign;
       }
     }
-    if (cells.length >= 4) return { winner: p, cells };
+    if (cells.length >= WIN) return { winner: p, cells };
   }
   return null;
 }

@@ -15,7 +15,7 @@ of a row to edit it, then **Save**.
   "pvp_prize": 20,            // the winner receives this
   "ai_reward": {"easy": 2, "medium": 4, "hard": 6},  // for beating the computer
   "ai_daily_cap": 60,         // max diamonds per day from the computer
-  "turn_seconds": 15,         // time per move online
+  "turn_seconds": 20,         // time per move online
   "max_timeouts": 3           // timeouts in a row before you lose
 }
 ```
@@ -58,3 +58,14 @@ which replays every move to check the result.
 ```
 - After this many wins against computer players in one day, a win just returns the entry
   fee, which stops anyone farming diamonds.
+
+## Coin designs (`coins`)
+
+Each coin design unlocks for free at a level, or a player can buy it earlier with diamonds.
+
+```json
+{"gold": {"level": 10, "price": 200}, "platinum": {"level": 15, "price": 350}, ...}
+```
+- Change `level` or `price` for any design. The app reads the new numbers when it opens.
+- The look of each design is in `src/styles.css` (search for `d-gold`), and the list of
+  designs is in `src/game/coins.ts`. A new design needs both, plus a row here.

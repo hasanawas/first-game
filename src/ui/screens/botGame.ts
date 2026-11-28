@@ -1,6 +1,6 @@
 // An online-style match against a computer player from the online list.
 // It looks and plays like a normal online game: same entry fee and prize (settled
-// on the server), the same 15-second timer, natural thinking time and the odd emoji.
+// on the server), the same 20-second timer, natural thinking time and the odd emoji.
 import { h, toast, errorText, modal } from '../dom';
 import { go } from '../router';
 import { BoardView } from '../boardView';
@@ -11,10 +11,11 @@ import { askComputer } from '../../game/aiClient';
 import { botById, botNearLevel, Bot } from '../../game/bots';
 import { CHAT_EMOJIS, CHAT_PHRASES } from '../../game/chat';
 import { levelForXp } from '../../game/progress';
+import { boardLooks } from '../../game/coins';
 import { play, vibrate } from '../../audio';
 import * as api from '../../net/api';
 
-const TURN_MS = 15000;
+const TURN_MS = 20000;
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,7 +59,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       { class: 'game online' },
       cardsSlot,
       status,
-      h('div', { style: { position: 'relative' } }, view.el, bubbles),
+      h('div', { class: 'board-area', style: { position: 'relative' } }, view.el, bubbles),
       h('div', { class: 'emoji-row', 'aria-label': 'Send an emoji' }, ...CHAT_EMOJIS.map((e) => h('button', { class: 'emoji', onclick: () => say(e, 'emoji', true) }, e))),
       h('div', { class: 'emoji-row', 'aria-label': 'Send a message' }, ...CHAT_PHRASES.map((t) => h('button', { class: 'phrase', onclick: () => say(t, 'text', true) }, t))),
       h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: leave }, '🏳️ Leave')),
@@ -105,9 +106,12 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     moves = [];
     turn = 1;
     over = false;
+    const mine = api.me()?.coin_design ?? me!.coin_design;
+    const looks = human === 1 ? boardLooks(mine, bot.coin) : boardLooks(bot.coin, mine);
+    view.setLooks(looks);
     cards = new PlayerCards(
-      { face: '😀', name: me!.username, sub: `Lv ${levelForXp(api.me()?.xp ?? me!.xp)}`, coin: human },
-      { face: '😺', name: bot.name, sub: `Lv ${bot.lvl}`, coin: other(human) },
+      { face: '😀', name: me!.username, sub: `Lv ${levelForXp(api.me()?.xp ?? me!.xp)}`, coin: human, look: looks[human] },
+      { face: '😺', name: bot.name, sub: `Lv ${bot.lvl}`, coin: other(human), look: looks[other(human)] },
     );
     cards.setMiddle(`${stake * 2} 💎`, 'prize');
     cardsSlot.replaceChildren(cards.el);
@@ -198,7 +202,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
         ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.' }
         : won
           ? { emoji: '🏆', title: 'You win!', text: `You beat ${bot.name}!`, reward: `+${paid || prize} 💎`, win: true }
-          : { emoji: '😅', title: 'Good try!', text: `${bot.name} got 4 in a row.`, reward: `-${stake} 💎` },
+          : { emoji: '😅', title: 'Good try!', text: `${bot.name} got 5 in a row.`, reward: `-${stake} 💎` },
     );
     if (!alive) return;
     if (res === 'again') go('/online');
