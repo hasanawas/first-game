@@ -1,0 +1,45 @@
+import './styles.css';
+import { route, render } from './ui/router';
+import { mountTopbar } from './ui/topbar';
+import { homeScreen, practiceScreen, nearbyScreen } from './ui/screens/home';
+import { localGameScreen } from './ui/screens/localGame';
+import { onlineScreen, roomScreen, joinLinkScreen } from './ui/screens/online';
+import { onlineGameScreen } from './ui/screens/onlineGame';
+import { leadersScreen, friendsScreen } from './ui/screens/social';
+import { loginScreen, settingsScreen } from './ui/screens/account';
+import { initAuth } from './net/api';
+import { unlockAudio } from './audio';
+import { checkDailyReward } from './ui/daily';
+
+route('', homeScreen);
+route('practice', practiceScreen);
+route('nearby', nearbyScreen);
+route('play', localGameScreen);
+route('online', onlineScreen);
+route('room', roomScreen);
+route('join', joinLinkScreen);
+route('game', onlineGameScreen);
+route('leaders', leadersScreen);
+route('friends', friendsScreen);
+route('login', loginScreen);
+route('settings', settingsScreen);
+
+// Sound can only start after the first touch (browser rule).
+window.addEventListener('pointerdown', unlockAudio, { once: true });
+
+(async () => {
+  mountTopbar(document.getElementById('topbar')!);
+  render();
+  try {
+    await initAuth();
+  } catch {
+    /* offline: the game still works */
+  }
+  render();
+  checkDailyReward();
+})();
+
+// Offline support: cache the app so practice mode works without internet.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

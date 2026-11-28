@@ -1,0 +1,47 @@
+# Admin guide: changing the game's settings
+
+All the numbers live in one table so you can change them **without touching code**.
+Changes take effect immediately.
+
+**Where:** Supabase dashboard → **Table Editor** → `app_config`. Click the `value` cell
+of a row to edit it, then **Save**.
+
+## Diamonds and timer (`economy`)
+
+```json
+{
+  "start_diamonds": 50,       // diamonds a new player gets
+  "pvp_entry": 10,            // each player pays this to start an online game
+  "pvp_prize": 20,            // the winner receives this
+  "ai_reward": {"easy": 2, "medium": 4, "hard": 6},  // for beating the computer
+  "ai_daily_cap": 60,         // max diamonds per day from the computer
+  "turn_seconds": 15,         // time per move online
+  "max_timeouts": 3           // timeouts in a row before you lose
+}
+```
+(The `//` notes are just explanations; don't type them into the cell.)
+
+## Daily login reward (`daily_reward`)
+
+```json
+{"enabled": true, "base": 5, "streak_bonus": 2, "streak_cap": 7}
+```
+- Day 1 gives `base` (5). Each day in a row adds `streak_bonus` (2) more, up to
+  `streak_cap` extra days: day 2 = 7, day 3 = 9, ... day 8+ = 19.
+- **To turn it off:** change `"enabled": true` to `"enabled": false`. Players simply stop
+  seeing the reward popup. Turn it back on any time.
+
+## XP (`xp`) and leaderboard points (`points`)
+
+```json
+{"win": 30, "draw": 10, "loss": 5, "ai": {"easy": 5, "medium": 10, "hard": 20}}
+{"win": 3, "draw": 1}
+```
+
+## Other handy things
+
+- **Give a player diamonds** (e.g. a prize): Table Editor → `profiles` → edit their `diamonds`.
+- **Ban a player:** Authentication → Users → find `username@players.coinclash.game` → Ban user.
+- **Reset a forgotten password:** there is no email reset (the emails are pretend).
+  In SQL Editor run, with their username and a new password:
+  `update auth.users set encrypted_password = extensions.crypt('newpass123', extensions.gen_salt('bf')) where email = 'name@players.coinclash.game';`
