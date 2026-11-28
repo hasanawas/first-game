@@ -1,7 +1,8 @@
 // Confetti and the big result card shown at the end of a game.
 import { h } from './dom';
+import { Mascot } from './mascot';
 
-const COLORS = ['#ff4f6d', '#ffc629', '#35d68f', '#5ec4ff', '#8e7cff', '#ff6fae'];
+const COLORS = ['#e8322f', '#ffc400', '#22b455', '#1e6fff', '#ff7a1a', '#ffffff'];
 
 export function confetti(ms = 2600) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -69,13 +70,14 @@ export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
       resolve(v);
     };
     const rewardEl = h('div', { class: 'reward', hidden: !o.reward }, o.reward ?? '');
+    const buddy = new Mascot('big', o.win ? 'cheer' : /draw/i.test(o.title) ? 'wow' : 'sad');
     const wrap = h(
       'div',
       { class: 'result-wrap' },
       h(
         'div',
         { class: 'result', role: 'dialog', 'aria-modal': 'true' },
-        h('div', { class: 'big-emoji' }, o.emoji),
+        h('div', { class: 'result-buddy' }, buddy.el, h('span', { class: 'result-emoji' }, o.emoji)),
         h('h2', {}, o.title),
         o.text ? h('p', {}, o.text) : null,
         rewardEl,

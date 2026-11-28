@@ -2,6 +2,7 @@ import { h } from '../dom';
 import { go } from '../router';
 import { me, online } from '../../net/api';
 import { LEVEL_STARS } from '../../game/bots';
+import { Mascot } from '../mascot';
 
 /** A big, chunky, colourful button. */
 export function bigBtn(icon: string, title: string, sub: string, color: string, onclick: () => void, disabled = false) {
@@ -21,6 +22,21 @@ export function backBtn(path: string) {
 }
 
 export function homeScreen(root: HTMLElement) {
+  const buddy = new Mascot('big', 'wave');
+  const name = me()?.username;
+  const lines = [
+    name ? `Hi ${name}! Ready to play? 👋` : "Hi! I'm Clinky! 👋",
+    'Get 5 in a row to win!',
+    'Win games to unlock shiny coins ✨',
+    'Tap me! 😄',
+  ];
+  let n = 0;
+  const talk = () => buddy.say(lines[n++ % lines.length], 3200);
+  setTimeout(talk, 400);
+  const timer = window.setInterval(() => {
+    buddy.set(n % 2 ? 'happy' : 'wave');
+    talk();
+  }, 4200);
   root.append(
     h(
       'div',
@@ -28,8 +44,8 @@ export function homeScreen(root: HTMLElement) {
       h(
         'div',
         { class: 'hero' },
-        h('div', { class: 'hero-coins' }, ...['red', 'gold', 'star', 'heart', 'rainbow'].map((d, i) => h('span', { class: `coin d-${d}`, style: { animationDelay: `${i * 0.18}s` } }))),
-        h('p', {}, 'Get 5 in a row to win!'),
+        buddy.el,
+        h('div', { class: 'hero-coins' }, ...['red', 'yellow', 'gold', 'star', 'heart'].map((d, i) => h('span', { class: `coin d-${d}`, style: { animationDelay: `${i * 0.15}s` } }))),
       ),
       bigBtn('🤖', 'Play vs Robot', 'Easy, Medium or Hard', '', () => go('/practice')),
       bigBtn('👫', 'Play with a Friend', 'On this phone or with a code', 'pink', () => go('/nearby')),
@@ -37,6 +53,7 @@ export function homeScreen(root: HTMLElement) {
       h('div', { class: 'round-row' }, roundBtn('🪙', 'Coins', '/coins'), roundBtn('🏆', 'Top players', '/leaders'), roundBtn('👥', 'Friends', '/friends'), roundBtn('⚙️', 'Settings', '/settings')),
     ),
   );
+  return () => clearInterval(timer);
 }
 
 export function practiceScreen(root: HTMLElement) {
