@@ -4,8 +4,19 @@
 import { createClient, SupabaseClient, Session } from '@supabase/supabase-js';
 import type { Board } from '../game/board';
 
-const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const URL = cleanUrl(import.meta.env.VITE_SUPABASE_URL as string | undefined);
+const KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim().replace(/^["']|["']$/g, '') || undefined;
+
+/** Accept the Project URL even if it was pasted with extra bits like "/rest/v1/", spaces or quotes. */
+export function cleanUrl(raw: string | undefined): string | undefined {
+  const s = raw?.trim().replace(/^["']|["']$/g, '');
+  if (!s) return undefined;
+  try {
+    return new globalThis.URL(/^https?:\/\//.test(s) ? s : `https://${s}`).origin;
+  } catch {
+    return undefined;
+  }
+}
 // Players sign in with a username. Supabase needs an email, so we make a private
 // pretend address from the username. No emails are ever sent to it.
 const EMAIL_DOMAIN = 'players.coinclash.game';
