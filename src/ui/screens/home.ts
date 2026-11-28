@@ -91,112 +91,28 @@ export function modeSwitch(onPick?: (m: Mode) => void) {
   return wrap;
 }
 
-type Who = 'online' | 'robot' | 'friend';
-const WHO_KEY = 'coinclash.homeWho';
-const WHO: Record<Who, { icon: string; label: string; sub: string; path: string }> = {
-  online: { icon: '🌍', label: 'Online', sub: 'Find a player at your level', path: '/online/go' },
-  robot: { icon: '🤖', label: 'Robot', sub: 'Easy, Medium or Hard', path: '/practice' },
-  friend: { icon: '👫', label: 'Friend', sub: 'Same phone or with a code', path: '/nearby' },
-};
-
-/** A little board of the picked game type, with a few coins on it. */
-function boardPreview(mode: Mode) {
-  const { cols, rows } = MODES[mode];
-  const board = h('div', { class: 'stage-board' });
-  board.style.setProperty('--cols', String(cols));
-  board.style.setProperty('--rows', String(rows));
-  // A game in progress: red is one coin away from a line.
-  const mid = Math.floor(cols / 2) - Math.floor(mode / 2);
-  const coins = new Map<string, 'r' | 'y'>();
-  for (let k = 0; k < mode - 1; k++) coins.set(`0,${mid + k}`, 'r');
-  coins.set(`0,${mid + mode - 1}`, 'y');
-  coins.set(`1,${mid + 1}`, 'y');
-  coins.set(`1,${mid + 2}`, 'r');
-  coins.set(`2,${mid + 2}`, 'y');
-  coins.set(`0,${mid - 1}`, 'y');
-  for (let r = rows - 1; r >= 0; r--)
-    for (let c = 0; c < cols; c++) {
-      const k = coins.get(`${r},${c}`);
-      board.append(h('i', { class: k ?? '' }));
-    }
-  return board;
-}
-
 export function homeScreen(root: HTMLElement) {
-  const buddy = new Mascot('tiny', 'wave');
+  const buddy = new Mascot('small', 'wave');
   const name = me()?.username;
-  let who: Who = 'online';
-  try {
-    who = (localStorage.getItem(WHO_KEY) as Who) || 'online';
-  } catch {
-    /* ignore */
-  }
-  if (!WHO[who] || (who === 'online' && !online)) who = 'robot';
-
-  const stage = h('div', { class: 'stage' });
-  const rule = h('div', { class: 'stage-rule' });
-  const whoRow = h('div', { class: 'who' });
-  const playSub = h('small', {});
-  const playBtn = h('button', { class: 'stage-play', onclick: () => go(WHO[who].path) }, h('b', {}, '▶ PLAY'), playSub);
-
-  const lines = () => [name ? `Hi ${name}! 👋` : "Hi! I'm Clinky! 👋", `Line up ${settings.mode}!`, 'Tap PLAY! 👇'];
+  const lines = [name ? `Hi ${name}! Pick a game 👇` : "Hi! I'm Clinky! Pick a game 👇", 'Then pick who to play! 👇', 'Tap me! 😄'];
   let n = 0;
-  const talk = () => buddy.say(lines()[n++ % 3], 3200);
-
-  function drawStage() {
-    const m = settings.mode;
-    const info = MODES[m];
-    stage.replaceChildren(h('div', { class: 'stage-buddy' }, buddy.el), boardPreview(m));
-    rule.textContent = `${m} in a row · ${info.cols} × ${info.rows} board · ${info.seconds ? `${info.seconds} seconds a move` : 'relax, no timer'}`;
-    buddy.say(`Line up ${m}!`, 2600);
-  }
-  function drawWho() {
-    whoRow.replaceChildren(
-      ...(Object.keys(WHO) as Who[]).map((k) =>
-        h(
-          'button',
-          {
-            class: `who-btn ${k === who ? 'on' : ''}`,
-            disabled: k === 'online' && !online,
-            'aria-pressed': String(k === who),
-            onclick: () => {
-              who = k;
-              try {
-                localStorage.setItem(WHO_KEY, k);
-              } catch {
-                /* ignore */
-              }
-              drawWho();
-            },
-          },
-          h('span', {}, WHO[k].icon),
-          WHO[k].label,
-        ),
-      ),
-    );
-    playSub.textContent = WHO[who].sub;
-  }
-
+  const talk = () => buddy.say(lines[n++ % lines.length], 0);
+  const pill = (icon: string, label: string, path: string, disabled = false) =>
+    h('button', { class: 'pill', disabled, onclick: () => go(path) }, h('span', { class: 'pill-ico' }, icon), label);
   const tab = (icon: string, label: string, onclick: () => void, on = false) =>
     h('button', { class: `tab-btn ${on ? 'on' : ''}`, onclick }, h('span', {}, icon), label);
 
   root.append(
     h(
       'div',
-      { class: 'home stage-home' },
+      { class: 'home ticket-home' },
       h(
         'div',
-        { class: 'stage-main' },
-        h('div', { class: 'stage-left' }, stage),
-        h(
-          'div',
-          { class: 'stage-right' },
-          h('div', { class: 'section-title' }, '— CHOOSE YOUR GAME —'),
-          modeSwitch(() => drawStage()),
-          rule,
-          whoRow,
-          playBtn,
-        ),
+        { class: 'th-main' },
+        h('div', { class: 'th-hi' }, buddy.el),
+        h('div', { class: 'section-title' }, '— CHOOSE YOUR GAME —'),
+        modeTickets(() => buddy.say(`${settings.mode} in a row! Now pick who to play 👇`, 0)),
+        h('div', { class: 'pills' }, pill('🤖', 'Robot', '/practice'), pill('👫', 'Friend', '/nearby'), pill('🌍', 'Online', '/online/go', !online)),
       ),
       h(
         'nav',
@@ -210,17 +126,12 @@ export function homeScreen(root: HTMLElement) {
       ),
     ),
   );
-  drawStage();
-  drawWho();
-  const first = window.setTimeout(talk, 400);
+  talk();
   const timer = window.setInterval(() => {
     buddy.set(n % 2 ? 'happy' : 'wave');
     talk();
-  }, 6000);
-  return () => {
-    clearTimeout(first);
-    clearInterval(timer);
-  };
+  }, 7000);
+  return () => clearInterval(timer);
 }
 
 export function practiceScreen(root: HTMLElement) {
