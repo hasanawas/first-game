@@ -81,6 +81,10 @@ function friendly(msg: string): string {
   if (/Invalid login credentials/i.test(msg)) return 'Wrong username or password';
   if (/already registered/i.test(msg)) return 'That username is taken';
   if (/Failed to fetch|NetworkError/i.test(msg)) return 'No internet connection';
+  // Supabase only checks the address when it tries to send an email, which means
+  // "Confirm email" is still switched on in the Supabase dashboard.
+  if (/Email address .* is invalid|confirmation email/i.test(msg))
+    return 'Sign-up is not set up yet: the game owner must turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email).';
   return msg;
 }
 
