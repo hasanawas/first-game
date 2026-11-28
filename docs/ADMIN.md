@@ -15,11 +15,19 @@ of a row to edit it, then **Save**.
   "pvp_prize": 20,            // the winner receives this
   "ai_reward": {"easy": 2, "medium": 4, "hard": 6},  // for beating the computer
   "ai_daily_cap": 60,         // max diamonds per day from the computer
-  "turn_seconds": 20,         // time per move online
+  "turn_seconds": 20,         // old setting, now replaced by `modes` below
   "max_timeouts": 3           // timeouts in a row before you lose
 }
 ```
 (The `//` notes are just explanations; don't type them into the cell.)
+
+## Game types and timers (`modes`)
+
+```json
+{"4": {"seconds": 0}, "5": {"seconds": 30}, "6": {"seconds": 20}, "idle_seconds": 120}
+```
+Seconds per move online for each game type (4, 5 or 6 in a row). `0` means no timer;
+the server still ends a turn after `idle_seconds` so nobody waits forever.
 
 ## Daily login reward (`daily_reward`)
 

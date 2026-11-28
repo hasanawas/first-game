@@ -109,7 +109,7 @@ export class Mascot {
       const t = status.textContent ?? '';
       if (/you win|player \d wins/i.test(t)) this.react('cheer');
       else if (/draw/i.test(t)) this.react('wow');
-      else if (/ wins/i.test(t)) this.react('sad');
+      else if (/ wins|you lose/i.test(t)) this.react('sad');
       else if (/your turn/i.test(t)) this.set('happy');
       else if (/turn|thinking/i.test(t)) this.set('think');
     };

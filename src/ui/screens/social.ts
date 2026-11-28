@@ -1,3 +1,4 @@
+import { settings } from '../../settings';
 import { h, toast, errorText } from '../dom';
 import { go } from '../router';
 import * as api from '../../net/api';
@@ -165,7 +166,7 @@ export function friendsScreen(root: HTMLElement) {
 
   async function challenge(username: string, id: string) {
     try {
-      const g = await api.createRoom(username);
+      const g = await api.createRoom(username, settings.mode);
       inviteToLobby(id, g);
       go(g.status === 'active' ? `/game/${g.id}` : `/room/wait/${g.id}`);
     } catch (e) {

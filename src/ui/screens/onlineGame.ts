@@ -11,7 +11,7 @@ import { play, vibrate } from '../../audio';
 import { CHAT_EMOJIS, CHAT_PHRASES } from '../../game/chat';
 import { levelForXp } from '../../game/progress';
 import { boardLooks } from '../../game/coins';
-import type { Player } from '../../game/board';
+import { Player, Mode, MODES, isMode, setMode, modeOfBoard } from '../../game/board';
 
 export function onlineGameScreen(root: HTMLElement, params: string[]) {
   const id = params[0];
@@ -27,6 +27,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
   let deadlineKey = ''; // which turn the countdown is running for
   let claimTimer: number | undefined;
   let cards: PlayerCards | null = null;
+  let gameMode: Mode = 5;
 
   const view = new BoardView((col) => move(col));
   const status = h('div', { class: 'status' }, 'Getting ready…');
@@ -38,6 +39,8 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
   const countdown = new Countdown(
     (fraction, secs) => {
       if (!game || !cards) return;
+      // 4 in a row has no timer (the server only has a long idle limit).
+      if (!MODES[gameMode].seconds) return;
       cards.setTimer(game.turn, fraction, secs);
       if (secs <= 5 && secs > 0 && game.turn === mine) play('tick');
     },
@@ -71,7 +74,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
       { face: '😀', name: meP?.username ?? 'You', sub: meP ? `Lv ${levelForXp(meP.xp)}` : '', coin: mine, look: looks[mine] },
       { face: '😺', name: them?.username ?? 'Player', sub: them ? `Lv ${levelForXp(them.xp)}` : '', coin: theirs, look: looks[theirs] },
     );
-    cards.setMiddle(`${game.stake * 2} 💎`, 'prize');
+    cards.setMiddle(`${game.stake * 2} 💎`, `${gameMode} in a row`);
     cardsSlot.replaceChildren(cards.el);
   }
 
@@ -83,7 +86,13 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     const first = !game;
     game = g;
     mine = g.player1 === uid ? 1 : 2;
-    if (first) buildCards();
+    if (first) {
+      // Use this game's mode (4, 5 or 6 in a row) for the board and the rules.
+      gameMode = isMode(g.mode) ? g.mode : modeOfBoard(g.board);
+      setMode(gameMode);
+      view.rebuild();
+      buildCards();
+    }
     view.setBoard(g.board as any);
     if (newMove) {
       play('drop');
@@ -110,7 +119,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
         deadlineKey = key;
         clearTimeout(claimTimer);
         const total = new Date(g.turn_deadline).getTime() - new Date(g.updated_at).getTime();
-        countdown.start(total, Math.min(total, 20000));
+        countdown.start(total, Math.min(total, (MODES[gameMode].seconds || 120) * 1000));
       }
     } else if (g.status === 'finished') {
       finished(g);

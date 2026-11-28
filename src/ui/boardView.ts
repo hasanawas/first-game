@@ -1,4 +1,4 @@
-// Draws the 9x7 board and turns taps into column choices.
+// Draws the board for the current mode (7x6, 9x7 or 10x8) and turns taps into column choices.
 // On your turn a coin floats above the board and follows your finger.
 import { Board, COLS, ROWS, idx, Player, dropRow } from '../game/board';
 import { h } from './dom';
@@ -17,9 +17,32 @@ export class BoardView {
 
   constructor(private onColumn: (col: number) => void) {
     this.board_el = h('div', { class: 'board', role: 'grid', 'aria-label': 'Game board' });
-    this.board_el.style.setProperty('--cols', String(COLS));
     this.ghost = h('div', { class: 'drop-coin p1', hidden: true, 'aria-hidden': 'true' });
     this.el = h('div', { class: 'board-wrap' }, this.ghost, this.board_el);
+    this.rebuild();
+    this.board_el.addEventListener('pointerleave', () => this.preview(-1));
+    this.board_el.addEventListener('keydown', (e) => {
+      const n = Number(e.key);
+      if (n >= 1 && n <= COLS) this.tap(n - 1);
+      if (e.key === 'ArrowLeft') this.preview(Math.max(0, this.ghostCol - 1));
+      if (e.key === 'ArrowRight') this.preview(Math.min(COLS - 1, this.ghostCol + 1));
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') this.tap(this.ghostCol);
+    });
+    this.board_el.tabIndex = 0;
+    window.addEventListener('resize', this.placeGhost);
+  }
+
+  /** (Re)draw the empty holes for the current mode's board size. */
+  rebuild() {
+    this.board_el.replaceChildren();
+    this.cells = [];
+    this.shown = new Array(COLS * ROWS).fill(0);
+    this.board = null;
+    this.ghostCol = COLS >> 1;
+    for (const el of [this.el, this.board_el]) {
+      el.style.setProperty('--cols', String(COLS));
+      el.style.setProperty('--rows', String(ROWS));
+    }
     for (let col = 0; col < COLS; col++) {
       const column = h('div', {
         class: 'column',
@@ -36,16 +59,6 @@ export class BoardView {
       }
       this.board_el.append(column);
     }
-    this.board_el.addEventListener('pointerleave', () => this.preview(-1));
-    this.board_el.addEventListener('keydown', (e) => {
-      const n = Number(e.key);
-      if (n >= 1 && n <= COLS) this.tap(n - 1);
-      if (e.key === 'ArrowLeft') this.preview(Math.max(0, this.ghostCol - 1));
-      if (e.key === 'ArrowRight') this.preview(Math.min(COLS - 1, this.ghostCol + 1));
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') this.tap(this.ghostCol);
-    });
-    this.board_el.tabIndex = 0;
-    window.addEventListener('resize', this.placeGhost);
   }
 
   private tap(col: number) {
@@ -119,6 +132,7 @@ export class BoardView {
 
   reset() {
     this.board_el.classList.remove('done');
+    if (this.cells.length !== COLS * ROWS) this.rebuild();
     this.setBoard(new Array(COLS * ROWS).fill(0));
   }
 

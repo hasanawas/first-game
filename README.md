@@ -1,16 +1,21 @@
 # Coin Clash
 
-Drop your coins, line up five, win! A free, mobile-first two-player game for the web
+Drop your coins, line them up, win! A free, mobile-first two-player game for the web
 and Android.
 
-- **Board:** 9 columns × 7 rows. Two players take turns dropping a coin into a column.
-  The coin falls to the lowest empty hole. Five of your coins in a row (across, up, or
-  diagonal) wins.
+- **Three game types** (pick one on the home screen):
+  - **4 · Classic:** 4 in a row on a 7 × 6 board, no timer.
+  - **5 · Challenge:** 5 in a row on a 9 × 7 board, 30 seconds per move.
+  - **6 · Master:** 6 in a row on a 10 × 8 board, 20 seconds per move.
+  Two players take turns dropping a coin into a column. The coin falls to the lowest
+  empty hole. Line up your coins across, up, or diagonally to win.
+- **How to play:** a short animated guide opens on start and after signing in, with a
+  "Don't show this again" tick box. It can always be opened from the home screen.
 - **Coin designs:** everyone starts with classic coins. Bubbles, Star, Heart, Candy, Silver,
   Flower, Gold, Ocean, Platinum, Galaxy and Rainbow unlock at higher levels, or can be
   bought earlier with diamonds.
 - **Play vs Computer:** Easy, Medium and Hard. Works offline. Signed-in players earn diamonds.
-- **Play Online:** quick match with anyone, 20 seconds per move, chat and emojis.
+- **Play Online:** quick match with anyone playing the same game type, chat and emojis.
 - **Play Nearby:** two people on one phone, or a private room with a 6-letter code / QR code.
 - **Accounts:** username + password. Diamonds, XP and levels, friends, and weekly,
   monthly and all-time leaderboards.

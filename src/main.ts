@@ -15,6 +15,7 @@ import { initAuth, coinConfig } from './net/api';
 import { unlockAudio, play } from './audio';
 import { checkDailyReward } from './ui/daily';
 import { syncLobby } from './ui/lobby';
+import { maybeShowGuide } from './ui/guide';
 
 route('', homeScreen);
 route('practice', practiceScreen);
@@ -48,6 +49,7 @@ document.addEventListener('pointerdown', (e) => {
   coinConfig().then(applyCoinConfig).catch(() => {});
   syncLobby();
   checkDailyReward();
+  maybeShowGuide();
 })();
 
 // Offline support: cache the app so practice mode works without internet.

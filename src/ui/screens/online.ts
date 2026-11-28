@@ -1,11 +1,12 @@
 // Online lobby: quick match, private rooms (code + QR), invites.
+import { settings } from '../../settings';
 import qrcode from 'qrcode-generator';
 import { shareBase } from '../../platform';
 import { h, toast, errorText, modal } from '../dom';
 import { go } from '../router';
 import * as api from '../../net/api';
 import { play } from '../../audio';
-import { bigBtn, backBtn } from './home';
+import { bigBtn, backBtn, modeSwitch } from './home';
 import { botsOnlineNow, botNearLevel, Bot } from '../../game/bots';
 import { levelForXp } from '../../game/progress';
 import { watchPlayers, inviteToLobby } from '../lobby';
@@ -50,6 +51,7 @@ export function onlineScreen(root: HTMLElement) {
       'div',
       { class: 'panel' },
       h('h1', {}, 'Play Online'),
+      modeSwitch(),
       matchBtn,
       status,
       info,
@@ -95,7 +97,7 @@ export function onlineScreen(root: HTMLElement) {
 
   async function challenge(pl: api.LobbyPlayer) {
     try {
-      const g = await api.createRoom(pl.username);
+      const g = await api.createRoom(pl.username, settings.mode);
       inviteToLobby(pl.id, g);
       toast(`Invite sent to ${pl.username}!`);
       go(g.status === 'active' ? `/game/${g.id}` : `/room/wait/${g.id}`);
@@ -110,7 +112,7 @@ export function onlineScreen(root: HTMLElement) {
 
   async function poll() {
     try {
-      const g = await api.findMatch();
+      const g = await api.findMatch(settings.mode);
       if (g && g.status === 'active') {
         play('coins');
         return go(`/game/${g.id}`);
@@ -194,6 +196,7 @@ export function roomScreen(root: HTMLElement, params: string[]) {
       'div',
       { class: 'panel' },
       h('h1', {}, 'Play with a code'),
+      modeSwitch(),
       
       bigBtn('✨', 'Make a room', 'Get a code for your friend', 'pink', create),
       h('div', { class: 'join-row' }, codeInput, h('button', { class: 'btn primary', onclick: () => join(codeInput.value) }, 'Join')),
@@ -220,7 +223,7 @@ export function roomScreen(root: HTMLElement, params: string[]) {
 
   async function create() {
     try {
-      const g = await api.createRoom();
+      const g = await api.createRoom(null, settings.mode);
       go(g.status === 'active' ? `/game/${g.id}` : `/room/wait/${g.id}`);
     } catch (e) {
       toast(errorText(e));
