@@ -77,7 +77,7 @@ select pg_temp.check((select wins from profiles where username = 'Alice') = 1, '
 select pg_temp.check((select points from get_leaderboard('week') where username = 'Alice') = 3, 'weekly leaderboard');
 select pg_temp.check((select points from get_leaderboard('all') limit 1) = 3, 'all-time leaderboard');
 
-\echo '- room codes, chat and leaving early (forfeit)'
+\echo '- room codes, child-safe chat and leaving early (forfeit)'
 do $$
 declare g games; code text;
 begin
@@ -89,12 +89,18 @@ begin
   g := join_room(lower(code));
   perform pg_temp.check(g.status = 'active', 'joined by code');
   insert into game_messages (game_id, kind, body) values (g.id, 'emoji', '👍');
+  insert into game_messages (game_id, kind, body) values (g.id, 'text', 'Good game!');
+  begin
+    insert into game_messages (game_id, kind, body) values (g.id, 'text', 'what is your address?');
+    raise exception 'TEST FAILED: free text allowed in chat';
+  exception when check_violation then null;
+  end;
   g := forfeit_game(g.id);
   perform pg_temp.check(g.winner = 1 and g.end_reason = 'left', 'leaver loses');
   perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
   perform pg_temp.check((select count(*) from game_messages) = 0, 'bob cannot read their chat');
   begin
-    insert into game_messages (game_id, body) values (g.id, 'hi');
+    insert into game_messages (game_id, kind, body) values (g.id, 'phrase', 'Hello!');
     raise exception 'TEST FAILED: outsider chatted';
   exception when insufficient_privilege then null;
   end;

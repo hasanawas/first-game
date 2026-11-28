@@ -13,12 +13,12 @@ export function mountTopbar(el: HTMLElement) {
         ? h(
             'button',
             { class: 'chip', onclick: () => go('/settings'), 'aria-label': 'Your profile' },
-            h('span', { class: 'lvl' }, `Lv ${levelForXp(p.xp)}`),
+            h('span', { class: 'lvl' }, String(levelForXp(p.xp))),
             h('span', { class: 'xpbar' }, h('i', { style: { width: `${Math.round(levelProgress(p.xp) * 100)}%` } })),
             h('span', { class: 'gems' }, `💎 ${p.diamonds}`),
           )
         : online
-          ? h('button', { class: 'chip', onclick: () => go('/login') }, 'Sign in')
+          ? h('button', { class: 'chip icon', onclick: () => go('/login') }, '🔑 Sign in')
           : h('button', { class: 'chip icon', onclick: () => go('/settings'), 'aria-label': 'Settings' }, '⚙️'),
     );
   };

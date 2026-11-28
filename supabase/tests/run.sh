@@ -12,6 +12,6 @@ pg_ctl -D "$DIR/data" -o "-k $DIR -p 54329 -c listen_addresses=''" -l "$DIR/log"
 PSQL="psql -h $DIR -p 54329 -U postgres -v ON_ERROR_STOP=1 -q"
 $PSQL -c 'create database t' >/dev/null
 $PSQL -d t -f stub_supabase.sql >/dev/null
-$PSQL -d t -f ../migrations/001_init.sql >/dev/null
+for f in ../migrations/*.sql; do $PSQL -d t -f "$f" >/dev/null; done
 $PSQL -d t -f game_tests.sql
 echo "All database tests passed"

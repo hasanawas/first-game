@@ -9,8 +9,9 @@ import { onlineGameScreen } from './ui/screens/onlineGame';
 import { leadersScreen, friendsScreen } from './ui/screens/social';
 import { loginScreen, settingsScreen } from './ui/screens/account';
 import { initAuth } from './net/api';
-import { unlockAudio } from './audio';
+import { unlockAudio, play } from './audio';
 import { checkDailyReward } from './ui/daily';
+import { syncLobby } from './ui/lobby';
 
 route('', homeScreen);
 route('practice', practiceScreen);
@@ -27,6 +28,10 @@ route('settings', settingsScreen);
 
 // Sound can only start after the first touch (browser rule).
 window.addEventListener('pointerdown', unlockAudio, { once: true });
+// A tiny click sound for every button press makes the app feel alive.
+document.addEventListener('pointerdown', (e) => {
+  if ((e.target as HTMLElement).closest?.('button')) play('click');
+});
 
 (async () => {
   mountTopbar(document.getElementById('topbar')!);
@@ -37,6 +42,7 @@ window.addEventListener('pointerdown', unlockAudio, { once: true });
     /* offline: the game still works */
   }
   render();
+  syncLobby();
   checkDailyReward();
 })();
 

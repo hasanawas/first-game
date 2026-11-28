@@ -1,27 +1,40 @@
 import { h } from '../dom';
 import { go } from '../router';
 import { me, online } from '../../net/api';
-import { play } from '../../audio';
+import { LEVEL_STARS } from '../../game/bots';
 
-const btn = (icon: string, title: string, sub: string, path: string, cls = '') =>
-  h(
+/** A big, chunky, colourful button. */
+export function bigBtn(icon: string, title: string, sub: string, color: string, onclick: () => void, disabled = false) {
+  return h(
     'button',
-    { class: `menu-btn ${cls}`, onclick: () => (play('click'), go(path)) },
-    h('span', { class: 'menu-icon' }, icon),
-    h('span', { class: 'menu-text' }, h('b', {}, title), h('small', {}, sub)),
+    { class: `big-btn ${color}`, disabled, onclick: () => onclick() },
+    h('span', { class: 'ico' }, icon),
+    h('span', {}, h('b', {}, title), sub ? h('small', {}, sub) : null),
   );
+}
+
+const roundBtn = (icon: string, label: string, path: string) =>
+  h('button', { class: 'round-btn', onclick: () => go(path) }, h('span', {}, icon), label);
+
+export function backBtn(path: string) {
+  return h('button', { class: 'btn ghost back', onclick: () => go(path) }, '⬅ Back');
+}
 
 export function homeScreen(root: HTMLElement) {
-  const p = me();
   root.append(
     h(
       'div',
       { class: 'home' },
-      h('div', { class: 'hero' }, h('div', { class: 'hero-coins' }, ...[1, 2, 1, 2].map((n, i) => h('span', { class: `coin p${n}`, style: { animationDelay: `${i * 0.15}s` } }))), h('p', {}, 'Drop your coins. Line up four. Win!')),
-      btn('🤖', 'Play vs Computer', 'Practice and earn diamonds', '/practice', 'primary'),
-      btn('🌍', 'Play Online', online ? (p ? 'Quick match with anyone' : 'Sign in to play') : 'Coming soon', '/online'),
-      btn('📶', 'Play Nearby', 'Same phone, or room code / QR', '/nearby'),
-      h('div', { class: 'menu-row' }, btn('🏆', 'Leaderboard', '', '/leaders'), btn('👥', 'Friends', '', '/friends'), btn('⚙️', 'Settings', '', '/settings')),
+      h(
+        'div',
+        { class: 'hero' },
+        h('div', { class: 'hero-coins' }, ...[1, 2, 1, 2].map((n, i) => h('span', { class: `coin p${n}`, style: { animationDelay: `${i * 0.18}s` } }))),
+        h('p', {}, 'Get 4 in a row to win!'),
+      ),
+      bigBtn('🤖', 'Play vs Robot', 'Easy, Medium or Hard', '', () => go('/practice')),
+      bigBtn('👫', 'Play with a Friend', 'On this phone or with a code', 'pink', () => go('/nearby')),
+      bigBtn('🌍', 'Play Online', online ? (me() ? 'Players and bots' : 'Sign in first') : 'Coming soon', 'green', () => go('/online')),
+      h('div', { class: 'round-row' }, roundBtn('🏆', 'Top players', '/leaders'), roundBtn('👥', 'Friends', '/friends'), roundBtn('⚙️', 'Settings', '/settings')),
     ),
   );
 }
@@ -32,12 +45,16 @@ export function practiceScreen(root: HTMLElement) {
     h(
       'div',
       { class: 'panel' },
-      h('h1', {}, 'Play vs Computer'),
-      h('p', { class: 'muted' }, p ? 'Win to earn diamonds 💎 and XP.' : online ? 'Sign in to earn diamonds 💎 when you win.' : 'Practice your moves.'),
-      btn('🙂', 'Easy', 'Win: +2 💎', '/play/ai/easy'),
-      btn('😎', 'Medium', 'Win: +4 💎', '/play/ai/medium'),
-      btn('🔥', 'Hard', 'Win: +6 💎', '/play/ai/hard'),
-      h('button', { class: 'btn ghost', onclick: () => go('/') }, '← Back'),
+      h('h1', {}, 'Pick a robot'),
+      h(
+        'div',
+        { class: 'levels' },
+        bigBtn('🐣', 'Easy', `${LEVEL_STARS.easy}  Win +2 💎`, '', () => go('/play/ai/easy')),
+        bigBtn('🦊', 'Medium', `${LEVEL_STARS.medium}  Win +4 💎`, 'pink', () => go('/play/ai/medium')),
+        bigBtn('🦁', 'Hard', `${LEVEL_STARS.hard}  Win +6 💎`, 'purple', () => go('/play/ai/hard')),
+      ),
+      !p && online ? h('div', { class: 'note' }, 'Sign in to collect your 💎 diamonds.') : null,
+      backBtn('/'),
     ),
   );
 }
@@ -47,11 +64,10 @@ export function nearbyScreen(root: HTMLElement) {
     h(
       'div',
       { class: 'panel' },
-      h('h1', {}, 'Play Nearby'),
-      btn('📱', 'Same phone', 'Take turns on one device (free)', '/play/local'),
-      btn('🔢', 'Room code or QR', online ? 'Friend joins from their phone' : 'Needs online setup', '/room'),
-      h('p', { class: 'muted small' }, 'Tip: both phones can be on the same Wi-Fi or hotspot. Direct phone-to-phone play without internet will come with the Android app.'),
-      h('button', { class: 'btn ghost', onclick: () => go('/') }, '← Back'),
+      h('h1', {}, 'Play with a Friend'),
+      bigBtn('📱', 'Same phone', 'Take turns, free', '', () => go('/play/local')),
+      bigBtn('🔢', 'Two phones', online ? 'Share a code or QR' : 'Coming soon', 'pink', () => go('/room'), !online),
+      backBtn('/'),
     ),
   );
 }

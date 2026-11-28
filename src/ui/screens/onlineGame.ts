@@ -1,14 +1,15 @@
-// An online match. The server decides everything; this screen just shows it
-// and sends our moves. Live updates arrive through Supabase Realtime, with a
-// slow backup check every few seconds in case a phone's connection blips.
+// An online match. The server decides everything; this screen shows it and sends our moves.
+// Live updates come through Supabase Realtime, with a slow backup check every few seconds.
 import { h, toast, errorText, modal } from '../dom';
 import { go } from '../router';
 import { BoardView } from '../boardView';
+import { PlayerCards, Countdown } from '../players';
+import { showResult, closeResult } from '../celebrate';
 import * as api from '../../net/api';
 import { play, vibrate } from '../../audio';
+import { CHAT_EMOJIS, CHAT_PHRASES } from '../../game/chat';
+import { levelForXp } from '../../game/progress';
 import type { Player } from '../../game/board';
-
-const EMOJIS = ['👍', '😂', '😮', '😡', '🔥', '👏', '🤝', 'GG'];
 
 export function onlineGameScreen(root: HTMLElement, params: string[]) {
   const id = params[0];
@@ -17,80 +18,95 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
 
   let game: api.Game | null = null;
   let mine: Player = 1;
-  let names: Record<string, string> = {};
+  let profiles: Record<string, api.Profile> = {};
   let alive = true;
   let sending = false;
-  let deadlineAt = 0;
-  let totalMs = 15000;
-  let claimed = false;
-  let lastTick = -1;
   let announced = false;
+  let deadlineKey = ''; // which turn the countdown is running for
+  let claimTimer: number | undefined;
+  let cards: PlayerCards | null = null;
 
   const view = new BoardView((col) => move(col));
-  const status = h('div', { class: 'status' });
-  const players = h('div', { class: 'scoreline' });
-  const timerBar = h('div', { class: 'timer' }, h('i'));
-  const timerText = h('span', { class: 'timer-text' });
+  const status = h('div', { class: 'status' }, 'Getting ready…');
+  const cardsSlot = h('div');
   const bubbles = h('div', { class: 'bubbles' });
-  const log = h('div', { class: 'chat-log' });
-  const input = h('input', { class: 'chat-input', maxLength: 200, placeholder: 'Say something…', enterKeyHint: 'send' });
   const leaveBtn = h('button', { class: 'btn ghost', onclick: leave }, '🏳️ Leave');
+
+  const countdown = new Countdown(
+    (fraction, secs) => {
+      if (!game || !cards) return;
+      cards.setTimer(game.turn, fraction, secs);
+      if (secs <= 5 && secs > 0 && game.turn === mine) play('tick');
+    },
+    () => claim(),
+  );
 
   root.append(
     h(
       'div',
       { class: 'game online' },
-      players,
-      h('div', { class: 'status-row' }, status, timerText),
-      timerBar,
-      h('div', { class: 'board-wrap' }, view.el, bubbles),
-      h('div', { class: 'emoji-row' }, ...EMOJIS.map((e) => h('button', { class: 'emoji', onclick: () => chat(e, 'emoji') }, e))),
-      h(
-        'form',
-        { class: 'chat-form', onsubmit: (ev: Event) => (ev.preventDefault(), input.value.trim() && chat(input.value.trim(), 'text'), (input.value = '')) },
-        input,
-        h('button', { class: 'btn small', type: 'submit' }, 'Send'),
-      ),
-      log,
+      cardsSlot,
+      status,
+      h('div', { style: { position: 'relative' } }, view.el, bubbles),
+      h('div', { class: 'emoji-row', 'aria-label': 'Send an emoji' }, ...CHAT_EMOJIS.map((e) => h('button', { class: 'emoji', onclick: () => chat(e, 'emoji') }, e))),
+      h('div', { class: 'emoji-row', 'aria-label': 'Send a message' }, ...CHAT_PHRASES.map((t) => h('button', { class: 'phrase', onclick: () => chat(t, 'text') }, t))),
       h('div', { class: 'game-actions' }, leaveBtn),
     ),
   );
 
-  function nameOf(p: Player) {
-    if (!game) return '';
-    const pid = p === 1 ? game.player1 : game.player2;
-    return pid === uid ? 'You' : names[pid ?? ''] ?? 'Opponent';
+  const nameOf = (pid: string | null) => (pid === uid ? 'You' : profiles[pid ?? '']?.username ?? 'Player');
+  const pidOf = (p: Player) => (p === 1 ? game!.player1 : game!.player2);
+
+  function buildCards() {
+    if (!game) return;
+    const theirs: Player = mine === 1 ? 2 : 1;
+    const meP = profiles[uid!];
+    const them = profiles[pidOf(theirs) ?? ''];
+    cards = new PlayerCards(
+      { face: '😀', name: meP?.username ?? 'You', sub: meP ? `Lv ${levelForXp(meP.xp)}` : '', coin: mine },
+      { face: '😺', name: them?.username ?? 'Player', sub: them ? `Lv ${levelForXp(them.xp)}` : '', coin: theirs },
+    );
+    cards.setMiddle(`${game.stake * 2} 💎`, 'prize');
+    cardsSlot.replaceChildren(cards.el);
   }
 
   function apply(g: api.Game) {
     // Ignore older updates arriving late.
     if (game && g.moves.length < game.moves.length) return;
-    if (game && g.moves.length === game.moves.length && game.status === 'finished') return;
-    const newMove = game && g.moves.length > game.moves.length;
+    if (game && game.status === 'finished') return;
+    const newMove = !!game && g.moves.length > game.moves.length;
+    const first = !game;
     game = g;
     mine = g.player1 === uid ? 1 : 2;
+    if (first) buildCards();
     view.setBoard(g.board as any);
     if (newMove) {
       play('drop');
       if (g.turn === mine && g.status === 'active') vibrate(30);
     }
-    players.innerHTML = '';
-    players.append(
-      h('span', {}, h('i', { class: `dot p${mine}` }), nameOf(mine)),
-      h('span', { class: 'vs' }, `${g.stake * 2} 💎 pot`),
-      h('span', {}, nameOf(mine === 1 ? 2 : 1), h('i', { class: `dot p${mine === 1 ? 2 : 1}` })),
-    );
 
     if (g.status === 'active') {
       const myTurn = g.turn === mine;
       view.setEnabled(myTurn && !sending, g.turn);
-      status.textContent = myTurn ? 'Your turn!' : `${nameOf(g.turn)}'s turn`;
+      cards?.setActive(g.turn);
+      const text = myTurn ? 'Your turn! 👆' : `${nameOf(pidOf(g.turn))}'s turn`;
+      if (status.textContent !== text) {
+        status.textContent = text;
+        status.classList.remove('pulse');
+        void status.offsetWidth;
+        status.classList.add('pulse');
+      }
       status.dataset.turn = String(g.turn);
-      // Count down using the server's own timestamps, so a wrong phone clock doesn't matter.
-      const total = new Date(g.turn_deadline!).getTime() - new Date(g.updated_at).getTime();
-      totalMs = Math.max(1000, total);
-      deadlineAt = Date.now() + total;
-      claimed = false;
+      // Only restart the countdown when the server set a NEW deadline. (Before, every
+      // backup refresh restarted it, so it never reached zero.) We count down using the
+      // server's own timestamps, so a phone with the wrong clock still works.
+      const key = `${g.moves.length}|${g.turn_deadline}`;
+      if (key !== deadlineKey && g.turn_deadline) {
+        deadlineKey = key;
+        clearTimeout(claimTimer);
+        const total = new Date(g.turn_deadline).getTime() - new Date(g.updated_at).getTime();
+        countdown.start(total, Math.min(total, 15000));
+      }
     } else if (g.status === 'finished') {
       finished(g);
     } else if (g.status === 'cancelled') {
@@ -98,34 +114,52 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     }
   }
 
-  function finished(g: api.Game) {
+  /** Time is up: ask the server to check its clock and drop a coin for the slow player. */
+  async function claim() {
+    if (!game || game.status !== 'active') return;
+    try {
+      apply(await api.claimTimeout(game.id));
+    } catch {
+      /* try again below */
+    }
+    // If the server's clock wasn't quite there yet, ask again shortly.
+    if (alive && game?.status === 'active') {
+      claimTimer = window.setTimeout(() => {
+        if (alive && game?.status === 'active' && `${game.moves.length}|${game.turn_deadline}` === deadlineKey) claim();
+      }, 1500);
+    }
+  }
+
+  async function finished(g: api.Game) {
+    countdown.stop();
+    clearTimeout(claimTimer);
     view.setEnabled(false);
-    deadlineAt = 0;
-    timerText.textContent = '';
-    leaveBtn.textContent = '← Home';
+    cards?.setActive(null);
+    leaveBtn.textContent = '🏠 Home';
     if (g.win_cells) view.highlight(g.win_cells);
     if (announced) return;
     announced = true;
     const won = g.winner === mine;
     const draw = g.winner === 0;
     const why: Record<string, string> = {
-      four: '',
-      left: won ? 'Your opponent left the game.' : 'You left the game.',
-      timeout: won ? 'Your opponent ran out of time.' : 'You ran out of time too many times.',
-      abandoned: won ? 'Your opponent disconnected.' : 'You were away too long.',
-      draw: '',
+      left: won ? 'The other player left.' : 'You left the game.',
+      timeout: won ? 'The other player ran out of time.' : 'You ran out of time.',
+      abandoned: won ? 'The other player went away.' : 'You were away too long.',
     };
-    status.textContent = draw ? "It's a draw" : won ? 'You win! 🎉' : 'You lose';
+    status.textContent = draw ? "It's a draw!" : won ? 'You win! 🎉' : 'You lose';
     play(draw ? 'draw' : won ? 'win' : 'lose');
     vibrate(won ? [40, 60, 40, 60, 120] : 200);
     api.refreshProfile();
-    const prize = draw ? `Your ${g.stake} 💎 entry is returned.` : won ? `+${g.prize} 💎` : `-${g.stake} 💎`;
-    setTimeout(() => {
-      if (!alive) return;
-      modal(status.textContent!, `${why[g.end_reason ?? ''] ?? ''} ${prize}`.trim(), ['Play again', 'Home']).then((i) =>
-        go(i === 0 ? '/online' : '/'),
-      );
-    }, 900);
+    await new Promise((r) => setTimeout(r, 900));
+    if (!alive) return;
+    const res = await showResult(
+      draw
+        ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.', again: 'Play again' }
+        : won
+          ? { emoji: '🏆', title: 'You win!', text: why[g.end_reason ?? ''] ?? 'Amazing!', reward: `+${g.prize} 💎`, win: true }
+          : { emoji: '😅', title: 'Good try!', text: why[g.end_reason ?? ''] ?? 'You will get them next time!', reward: `-${g.stake} 💎`, again: 'Play again' },
+    );
+    if (alive) go(res === 'again' ? '/online' : '/');
   }
 
   async function move(col: number) {
@@ -151,8 +185,6 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
   }
 
   function showChat(m: api.ChatMessage) {
-    const who = m.user_id === uid ? 'You' : names[m.user_id] ?? 'Opponent';
-    log.prepend(h('div', { class: 'chat-line' }, h('b', {}, `${who}: `), m.body));
     if (m.user_id !== uid) play('chat');
     const b = h('div', { class: `bubble ${m.user_id === uid ? 'mine' : 'theirs'} ${m.kind}` }, m.body);
     bubbles.append(b);
@@ -161,7 +193,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
 
   async function leave() {
     if (game?.status === 'active') {
-      const i = await modal('Leave the game?', `Leaving now counts as a loss and your opponent gets the ${game.prize} 💎.`, ['Stay', 'Leave']);
+      const i = await modal('Leave the game? 😮', `If you leave now, the other player wins the ${game.prize} 💎.`, ['Keep playing', 'Leave']);
       if (i !== 1) return;
       try {
         apply(await api.forfeit(game.id));
@@ -173,22 +205,6 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     go('/');
   }
 
-  // Turn timer: when it runs out, ask the server to check and play the auto-move.
-  const tick = window.setInterval(() => {
-    if (!game || game.status !== 'active' || !deadlineAt) return;
-    const left = Math.max(0, deadlineAt - Date.now());
-    const secs = Math.ceil(left / 1000);
-    timerText.textContent = `⏱ ${secs}s`;
-    (timerBar.firstElementChild as HTMLElement).style.width = `${Math.min(100, (left / totalMs) * 100)}%`;
-    timerBar.classList.toggle('low', secs <= 5);
-    if (secs <= 5 && secs !== lastTick && game.turn === mine && secs > 0) play('tick');
-    lastTick = secs;
-    if (left === 0 && !claimed && Date.now() - deadlineAt > 1200) {
-      claimed = true;
-      api.claimTimeout(game.id).then(apply).catch(() => (claimed = false));
-    }
-  }, 250);
-
   const backup = window.setInterval(async () => {
     const g = await api.getGame(id).catch(() => null);
     if (g && alive) apply(g);
@@ -198,17 +214,19 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
   (async () => {
     const g = await api.getGame(id);
     if (!g || !alive) return go('/online');
-    const profs = await api.getProfiles([g.player1, g.player2!].filter(Boolean));
-    names = Object.fromEntries(Object.values(profs).map((p) => [p.id, p.username]));
+    profiles = await api.getProfiles([g.player1, g.player2!].filter(Boolean));
+    if (!alive) return;
     apply(g);
-    (await api.chatHistory(id)).forEach((m) => log.prepend(h('div', { class: 'chat-line' }, h('b', {}, `${m.user_id === uid ? 'You' : names[m.user_id]}: `), m.body)));
     unwatch = api.watchGame(id, (ng) => alive && apply(ng), (m) => alive && showChat(m));
   })();
 
   return () => {
     alive = false;
-    clearInterval(tick);
+    countdown.stop();
+    clearTimeout(claimTimer);
     clearInterval(backup);
+    view.destroy();
+    closeResult();
     unwatch();
   };
 }

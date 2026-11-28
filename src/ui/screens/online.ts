@@ -5,6 +5,10 @@ import { h, toast, errorText, modal } from '../dom';
 import { go } from '../router';
 import * as api from '../../net/api';
 import { play } from '../../audio';
+import { bigBtn, backBtn } from './home';
+import { BOTS, LEVEL_STARS, randomBot } from '../../game/bots';
+import { levelForXp } from '../../game/progress';
+import { watchPlayers, inviteToLobby } from '../lobby';
 
 /** Shows a message and returns false if the player can't use online features yet. */
 export function needOnline(root: HTMLElement, back = '/'): boolean {
@@ -15,7 +19,7 @@ export function needOnline(root: HTMLElement, back = '/'): boolean {
         { class: 'panel' },
         h('h1', {}, 'Online is not switched on yet'),
         h('p', {}, 'The game owner needs to connect a free Supabase project. See docs/SETUP.md. Meanwhile you can play vs the computer or on one phone.'),
-        h('button', { class: 'btn', onclick: () => go(back) }, '← Back'),
+        h('button', { class: 'btn', onclick: () => go(back) }, '⬅ Back'),
       ),
     );
     return false;
@@ -32,24 +36,63 @@ export function onlineScreen(root: HTMLElement) {
   if (!needOnline(root)) return;
   let searching = false;
   let timer: number | undefined;
-  const info = h('p', { class: 'muted' }, 'Entry: 10 💎 each. Winner takes 20 💎.');
-  api.economy().then((e) => (info.textContent = `Entry: ${e.pvp_entry} 💎 each. Winner takes ${e.pvp_prize} 💎. ${e.turn_seconds}s per move.`));
-  const status = h('div', { class: 'searching', hidden: true }, h('div', { class: 'spinner' }), h('span', {}, 'Looking for an opponent…'));
-  const matchBtn = h('button', { class: 'btn primary big', onclick: () => toggle() }, 'Quick match');
+  let searchStarted = 0;
+  const BOT_AFTER_MS = 10000;
+  const info = h('div', { class: 'note' }, 'Entry 10 💎 · Winner gets 20 💎');
+  api.economy().then((e) => (info.textContent = `Entry ${e.pvp_entry} 💎 · Winner gets ${e.pvp_prize} 💎`));
+  const status = h('div', { class: 'searching', hidden: true }, h('div', { class: 'spinner' }), h('span', {}, 'Finding a player…'));
+  const matchBtn = bigBtn('⚡', 'Quick match', 'Play the next free player', 'green', () => toggle());
+  const list = h('div', { class: 'list' });
 
   root.append(
     h(
       'div',
       { class: 'panel' },
       h('h1', {}, 'Play Online'),
-      info,
       matchBtn,
       status,
-      h('button', { class: 'btn', onclick: () => go('/room') }, '🔢 Private room (code / QR)'),
-      h('button', { class: 'btn', onclick: () => go('/friends') }, '👥 Challenge a friend'),
-      h('button', { class: 'btn ghost', onclick: () => go('/') }, '← Back'),
+      info,
+      h('h2', { class: 'section' }, '🟢 Online now'),
+      list,
+      bigBtn('🔢', 'Play with a code', 'Make or join a private room', 'white', () => go('/room')),
+      backBtn('/'),
     ),
   );
+
+  const drawList = (people: api.LobbyPlayer[]) => {
+    list.replaceChildren(
+      ...people.map((pl) =>
+        h(
+          'div',
+          { class: 'row' },
+          h('span', { class: 'avatar' }, '😀'),
+          h('span', { class: 'name' }, pl.username, h('small', {}, ` · Lv ${levelForXp(pl.xp)}`)),
+          h('button', { class: 'btn small primary', onclick: () => challenge(pl) }, 'Play'),
+        ),
+      ),
+      ...BOTS.map((b) =>
+        h(
+          'div',
+          { class: 'row' },
+          h('span', { class: 'avatar' }, b.face),
+          h('span', { class: 'name' }, `${b.name} `, h('small', {}, `🤖 Bot · ${LEVEL_STARS[b.level]}`)),
+          h('button', { class: 'btn small', onclick: () => go(`/play/bot/${b.id}`) }, 'Play'),
+        ),
+      ),
+    );
+  };
+  const stopWatching = watchPlayers(drawList);
+
+  async function challenge(pl: api.LobbyPlayer) {
+    try {
+      const g = await api.createRoom(pl.username);
+      inviteToLobby(pl.id, g);
+      toast(`Invite sent to ${pl.username}!`);
+      go(g.status === 'active' ? `/game/${g.id}` : `/room/wait/${g.id}`);
+    } catch (e) {
+      toast(errorText(e));
+    }
+  }
 
   api.currentGame().then((g) => {
     if (g?.status === 'active') go(`/game/${g.id}`);
@@ -68,14 +111,23 @@ export function onlineScreen(root: HTMLElement) {
       stop();
       return;
     }
-    if (searching) timer = window.setTimeout(poll, 2000);
+    if (!searching) return;
+    // Nobody free right now: play a bot instead so nobody waits forever.
+    if (Date.now() - searchStarted > BOT_AFTER_MS) {
+      stop();
+      await api.cancelMatch().catch(() => {});
+      const b = randomBot(['easy', 'medium', 'hard'][Math.min(2, Math.floor(levelForXp(api.me()?.xp ?? 0) / 5))] as any);
+      toast(`No players free right now. You're playing ${b.name} 🤖`);
+      return go(`/play/bot/${b.id}`);
+    }
+    timer = window.setTimeout(poll, 2000);
   }
 
   function stop() {
     searching = false;
     clearTimeout(timer);
     status.hidden = true;
-    matchBtn.textContent = 'Quick match';
+    matchBtn.querySelector('b')!.textContent = 'Quick match';
   }
 
   function toggle() {
@@ -85,14 +137,16 @@ export function onlineScreen(root: HTMLElement) {
       return;
     }
     searching = true;
+    searchStarted = Date.now();
     status.hidden = false;
-    matchBtn.textContent = 'Cancel';
+    matchBtn.querySelector('b')!.textContent = 'Cancel';
     poll();
   }
 
   return () => {
     if (searching) api.cancelMatch();
     stop();
+    stopWatching();
   };
 }
 
@@ -126,18 +180,18 @@ export function roomScreen(root: HTMLElement, params: string[]) {
     h(
       'div',
       { class: 'panel' },
-      h('h1', {}, 'Private room'),
-      h('p', { class: 'muted' }, 'Make a room and show the code or QR to a friend, or type their code.'),
-      h('button', { class: 'btn primary big', onclick: create }, 'Create room'),
+      h('h1', {}, 'Play with a code'),
+      
+      bigBtn('✨', 'Make a room', 'Get a code for your friend', 'pink', create),
       h('div', { class: 'join-row' }, codeInput, h('button', { class: 'btn primary', onclick: () => join(codeInput.value) }, 'Join')),
       invites,
-      h('button', { class: 'btn ghost', onclick: () => go('/nearby') }, '← Back'),
+      h('button', { class: 'btn ghost', onclick: () => go('/nearby') }, '⬅ Back'),
     ),
   );
 
   api.invitesForMe().then((list) => {
     if (!list.length) return;
-    invites.append(h('h3', {}, 'Invites'));
+    invites.append(h('h2', { class: 'section' }, '💌 Invites'));
     for (const g of list) {
       invites.append(
         h(
@@ -170,8 +224,8 @@ export function roomScreen(root: HTMLElement, params: string[]) {
       const link = `${shareBase()}#/join/${g.code}`;
       box.innerHTML = '';
       box.append(
-        h('h1', {}, 'Waiting for a friend…'),
-        h('p', { class: 'muted' }, g.invitee ? 'Your friend got an invite. Or share this code:' : 'Show this to your friend:'),
+        h('h1', {}, 'Waiting for your friend…'),
+        h('p', { class: 'note' }, g.invitee ? 'Your friend got an invite. Or share this code:' : 'Show this to your friend:'),
         h('div', { class: 'room-code' }, g.code ?? ''),
         qrFor(link),
         navigator.share

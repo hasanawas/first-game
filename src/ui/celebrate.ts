@@ -1,0 +1,107 @@
+// Confetti and the big result card shown at the end of a game.
+import { h } from './dom';
+
+const COLORS = ['#ff4f6d', '#ffc629', '#35d68f', '#5ec4ff', '#8e7cff', '#ff6fae'];
+
+export function confetti(ms = 2600) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = h('canvas', { class: 'confetti' });
+  document.body.append(c);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = innerWidth * dpr;
+  c.height = innerHeight * dpr;
+  const ctx = c.getContext('2d')!;
+  ctx.scale(dpr, dpr);
+  const parts = Array.from({ length: 140 }, () => ({
+    x: innerWidth / 2 + (Math.random() - 0.5) * 80,
+    y: innerHeight * 0.45,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -Math.random() * 16 - 6,
+    s: 6 + Math.random() * 8,
+    r: Math.random() * Math.PI,
+    vr: (Math.random() - 0.5) * 0.4,
+    c: COLORS[Math.floor(Math.random() * COLORS.length)],
+    round: Math.random() < 0.3,
+  }));
+  const start = performance.now();
+  const frame = (t: number) => {
+    const age = t - start;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, age - ms + 600) / 600);
+    for (const p of parts) {
+      p.vy += 0.42;
+      p.vx *= 0.99;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.r += p.vr;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.r);
+      ctx.fillStyle = p.c;
+      if (p.round) {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.s / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+      ctx.restore();
+    }
+    if (age < ms) requestAnimationFrame(frame);
+    else c.remove();
+  };
+  requestAnimationFrame(frame);
+}
+
+export interface ResultOpts {
+  emoji: string;
+  title: string;
+  text?: string;
+  reward?: string;
+  again?: string;
+  win?: boolean;
+}
+
+/** Shows the end-of-game card. Resolves 'again' or 'home'. */
+export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
+  if (o.win) confetti();
+  return new Promise((resolve) => {
+    const done = (v: 'again' | 'home') => {
+      wrap.remove();
+      resolve(v);
+    };
+    const rewardEl = h('div', { class: 'reward', hidden: !o.reward }, o.reward ?? '');
+    const wrap = h(
+      'div',
+      { class: 'result-wrap' },
+      h(
+        'div',
+        { class: 'result', role: 'dialog', 'aria-modal': 'true' },
+        h('div', { class: 'big-emoji' }, o.emoji),
+        h('h2', {}, o.title),
+        o.text ? h('p', {}, o.text) : null,
+        rewardEl,
+        h(
+          'div',
+          { class: 'actions' },
+          h('button', { class: 'big-btn green', onclick: () => done('again') }, h('span', { class: 'ico' }, '🔄'), h('span', {}, h('b', {}, o.again ?? 'Play again'))),
+          h('button', { class: 'btn ghost', onclick: () => done('home') }, '🏠 Home'),
+        ),
+      ),
+    );
+    (wrap as any).setReward = (r: string) => {
+      rewardEl.textContent = r;
+      rewardEl.hidden = false;
+    };
+    document.body.append(wrap);
+    currentResult = wrap;
+  });
+}
+
+let currentResult: HTMLElement | null = null;
+/** Update the reward line after the server answers. */
+export function setResultReward(text: string) {
+  (currentResult as any)?.setReward?.(text);
+}
+export function closeResult() {
+  currentResult?.remove();
+  currentResult = null;
+}

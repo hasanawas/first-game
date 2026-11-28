@@ -1,18 +1,23 @@
 // Draws the 7x6 board and turns taps into column choices.
+// On your turn a coin floats above the board and follows your finger.
 import { Board, COLS, ROWS, idx, Player, dropRow } from '../game/board';
 import { h } from './dom';
 
 export class BoardView {
-  el: HTMLElement;
+  el: HTMLElement; // wrapper: ghost coin + board
+  private board_el: HTMLElement;
+  private ghost: HTMLElement;
   private cells: HTMLElement[] = [];
   private shown: number[] = new Array(COLS * ROWS).fill(0);
   private enabled = false;
   private turn: Player = 1;
   private board: Board | null = null;
+  private ghostCol = 3;
 
   constructor(private onColumn: (col: number) => void) {
-    this.el = h('div', { class: 'board', role: 'grid', 'aria-label': 'Game board' });
-    // Build top row first so the grid reads naturally (row 5 at the top).
+    this.board_el = h('div', { class: 'board', role: 'grid', 'aria-label': 'Game board' });
+    this.ghost = h('div', { class: 'drop-coin p1', hidden: true, 'aria-hidden': 'true' });
+    this.el = h('div', { class: 'board-wrap' }, this.ghost, this.board_el);
     for (let col = 0; col < COLS; col++) {
       const column = h('div', {
         class: 'column',
@@ -20,42 +25,60 @@ export class BoardView {
         'aria-label': `Column ${col + 1}`,
         onpointerup: () => this.tap(col),
         onpointerenter: () => this.preview(col),
-        onpointerleave: () => this.preview(-1),
+        onpointerdown: () => this.preview(col),
       });
-      column.dataset.col = String(col);
       for (let row = ROWS - 1; row >= 0; row--) {
         const cell = h('div', { class: 'hole' });
         this.cells[idx(row, col)] = cell;
         column.append(cell);
       }
-      this.el.append(column);
+      this.board_el.append(column);
     }
-    this.el.addEventListener('keydown', (e) => {
+    this.board_el.addEventListener('pointerleave', () => this.preview(-1));
+    this.board_el.addEventListener('keydown', (e) => {
       const n = Number(e.key);
       if (n >= 1 && n <= COLS) this.tap(n - 1);
+      if (e.key === 'ArrowLeft') this.preview(Math.max(0, this.ghostCol - 1));
+      if (e.key === 'ArrowRight') this.preview(Math.min(COLS - 1, this.ghostCol + 1));
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') this.tap(this.ghostCol);
     });
-    this.el.tabIndex = 0;
+    this.board_el.tabIndex = 0;
+    window.addEventListener('resize', this.placeGhost);
   }
 
   private tap(col: number) {
     if (!this.enabled || !this.board || dropRow(this.board, col) === -1) return;
+    this.enabled = false;
+    this.ghost.hidden = true;
     this.onColumn(col);
   }
 
   private preview(col: number) {
-    this.el.querySelectorAll('.column.hover').forEach((c) => c.classList.remove('hover'));
-    if (col >= 0 && this.enabled) this.el.children[col]?.classList.add('hover');
+    this.board_el.querySelectorAll('.column.hover').forEach((c) => c.classList.remove('hover'));
+    if (col < 0 || !this.enabled) return;
+    this.board_el.children[col]?.classList.add('hover');
+    this.ghostCol = col;
+    this.placeGhost();
   }
+
+  private placeGhost = () => {
+    const colEl = this.board_el.children[this.ghostCol] as HTMLElement | undefined;
+    if (!colEl) return;
+    const x = this.board_el.offsetLeft + colEl.offsetLeft + colEl.offsetWidth / 2;
+    this.ghost.style.left = `${x}px`;
+  };
 
   setEnabled(on: boolean, turn: Player = this.turn) {
     this.enabled = on;
     this.turn = turn;
-    this.el.classList.toggle('my-turn', on);
-    this.el.dataset.turn = String(turn);
-    if (!on) this.preview(-1);
+    this.board_el.classList.toggle('my-turn', on);
+    this.ghost.className = `drop-coin p${turn}`;
+    this.ghost.hidden = !on;
+    if (on) requestAnimationFrame(this.placeGhost);
+    else this.board_el.querySelectorAll('.column.hover').forEach((c) => c.classList.remove('hover'));
   }
 
-  /** Update to a new board. New coins animate falling in. */
+  /** Update to a new board. New coins fall in with a bounce. */
   setBoard(board: Board) {
     this.board = board;
     for (let i = 0; i < board.length; i++) {
@@ -65,22 +88,31 @@ export class BoardView {
       if (board[i] !== 0) {
         const row = Math.floor(i / COLS);
         const coin = h('div', { class: `coin p${board[i]}` });
-        coin.style.setProperty('--fall', String(ROWS - row + 0.5));
-        coin.style.setProperty('--dur', `${0.18 + (ROWS - row) * 0.05}s`);
+        coin.style.setProperty('--fall', String(ROWS - row + 0.6));
+        coin.style.setProperty('--dur', `${0.22 + (ROWS - row) * 0.055}s`);
         cell.append(coin);
       }
       this.shown[i] = board[i];
     }
-    this.el.querySelectorAll('.coin.win').forEach((c) => c.classList.remove('win'));
   }
 
   highlight(cells: number[]) {
-    for (const i of cells) this.cells[i].firstElementChild?.classList.add('win');
-    this.el.classList.add('done');
+    cells.forEach((i, n) => {
+      const c = this.cells[i].firstElementChild as HTMLElement | null;
+      if (c) {
+        c.style.animationDelay = `${n * 0.08}s`;
+        c.classList.add('win');
+      }
+    });
+    this.board_el.classList.add('done');
   }
 
   reset() {
-    this.el.classList.remove('done');
+    this.board_el.classList.remove('done');
     this.setBoard(new Array(COLS * ROWS).fill(0));
+  }
+
+  destroy() {
+    window.removeEventListener('resize', this.placeGhost);
   }
 }
