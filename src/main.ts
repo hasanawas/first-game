@@ -12,7 +12,7 @@ import { loginScreen, settingsScreen } from './ui/screens/account';
 import { coinsScreen, watchLevelUps } from './ui/screens/coins';
 import { applyCoinConfig } from './game/coins';
 import { initAuth, coinConfig } from './net/api';
-import { unlockAudio, play } from './audio';
+import { unlockAudio, audioRunning, play } from './audio';
 import { checkDailyReward } from './ui/daily';
 import { syncLobby } from './ui/lobby';
 import { maybeShowGuide } from './ui/guide';
@@ -33,7 +33,16 @@ route('settings', settingsScreen);
 route('coins', coinsScreen);
 
 // Sound can only start after the first touch (browser rule).
-window.addEventListener('pointerdown', unlockAudio, { once: true });
+// Keep trying on each tap until the phone lets sound play (some need a few taps).
+const tryAudio = () => {
+  unlockAudio();
+  if (audioRunning()) {
+    window.removeEventListener('pointerdown', tryAudio);
+    window.removeEventListener('keydown', tryAudio);
+  }
+};
+window.addEventListener('pointerdown', tryAudio);
+window.addEventListener('keydown', tryAudio);
 // A tiny click sound for every button press makes the app feel alive.
 document.addEventListener('pointerdown', (e) => {
   if ((e.target as HTMLElement).closest?.('button')) play('click');

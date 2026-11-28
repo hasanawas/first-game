@@ -1,6 +1,6 @@
 // All sounds and music are generated in code with the Web Audio API,
 // so there are no audio files to download or license. Zero cost, tiny app.
-import { settings } from './settings';
+import { settings, saveSettings } from './settings';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -16,15 +16,20 @@ function ac(): AudioContext | null {
   master.gain.value = 0.8;
   master.connect(ctx.destination);
   musicGain = ctx.createGain();
-  musicGain.gain.value = 0.12;
+  musicGain.gain.value = 0;
   musicGain.connect(master);
   return ctx;
+}
+
+/** True once the browser has let sound start. */
+export function audioRunning() {
+  return ctx?.state === 'running';
 }
 
 /** Browsers only allow sound after the user touches the page. */
 export function unlockAudio() {
   const c = ac();
-  if (c && c.state === 'suspended') c.resume();
+  if (c && c.state !== 'running') c.resume().catch(() => {});
   if (settings.music) startMusic();
 }
 
@@ -87,39 +92,102 @@ export function vibrate(pattern: number | number[]) {
   if (settings.vibration && 'vibrate' in navigator) navigator.vibrate(pattern);
 }
 
-// --- Background music: a calm loop of 4 chords with a little melody on top. ---
-const CHORDS = [
-  [220, 277.2, 329.6], // A
-  [174.6, 220, 261.6], // F
-  [196, 246.9, 293.7], // G
-  [164.8, 207.7, 246.9], // E
+// --- Background music: a happy, bouncy tune made in code (no files, no licence). ---
+// 8 bars that loop: bass, soft chords, a tune on top and a light shaker.
+// Chords go C, G, Am, F (the classic cheerful pop pattern).
+const STEP = 0.25; // one eighth note at 120 beats a minute
+const MUSIC_VOL = 0.32;
+const N: Record<string, number> = {
+  G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99,
+};
+const BARS = [
+  { bass: 130.81, chord: [261.63, 329.63, 392] }, // C
+  { bass: 98, chord: [246.94, 293.66, 392] }, // G
+  { bass: 110, chord: [261.63, 329.63, 440] }, // Am
+  { bass: 87.31, chord: [261.63, 349.23, 440] }, // F
 ];
-const MELODY = [659, 587, 523, 587, 659, 784, 659, 523, 587, 523, 494, 440, 494, 523, 587, 494];
+// One letter-number per eighth note, '-' is a rest. 2 lines of 4 bars.
+const TUNE = [
+  'E5 - G5 - E5 D5 C5 -', 'D5 - B4 - D5 - G4 -', 'C5 - E5 - A4 B4 C5 -', 'A4 - C5 - D5 C5 A4 -',
+  'C5 E5 G5 - G5 - E5 -', 'B4 D5 G5 - D5 - B4 -', 'A4 C5 E5 - D5 C5 B4 -', 'A4 - C5 - B4 - - -',
+].flatMap((bar) => bar.split(' ').map((n) => N[n] ?? 0));
+
+let noise: AudioBuffer | null = null;
+function shaker(at: number, vol: number) {
+  const c = ac();
+  if (!c || !musicGain) return;
+  if (!noise) {
+    noise = c.createBuffer(1, Math.floor(c.sampleRate * 0.05), c.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  }
+  const src = c.createBufferSource();
+  src.buffer = noise;
+  const hp = c.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 7000;
+  const g = c.createGain();
+  g.gain.value = vol;
+  src.connect(hp).connect(g).connect(musicGain);
+  src.start(at);
+}
+
+const musicListeners: ((on: boolean) => void)[] = [];
+/** Run cb whenever music is switched on or off (e.g. to update a mute button). */
+export function onMusicChange(cb: (on: boolean) => void) {
+  musicListeners.push(cb);
+}
+
+/** Turn background music on or off, remember it, and update every mute button. */
+export function setMusic(on: boolean) {
+  settings.music = on;
+  saveSettings();
+  if (on) {
+    unlockAudio();
+    startMusic();
+  } else stopMusic();
+  musicListeners.forEach((cb) => cb(on));
+}
 
 export function startMusic() {
   const c = ac();
   if (!c || !musicGain || musicTimer !== undefined) return;
-  const beat = 0.5;
+  // Fade in gently instead of starting loud.
+  musicGain.gain.cancelScheduledValues(c.currentTime);
+  musicGain.gain.setValueAtTime(0.0001, c.currentTime);
+  musicGain.gain.linearRampToValueAtTime(MUSIC_VOL, c.currentTime + 1.2);
   let next = c.currentTime + 0.1;
   let step = 0;
   const schedule = () => {
     if (!settings.music) return stopMusic();
-    while (next < c.currentTime + 1.5) {
-      if (step % 8 === 0) {
-        for (const f of CHORDS[(step / 8) % 4]) tone(f, next, beat * 8, 'sine', 0.25, musicGain!);
+    while (next < c.currentTime + 1.2) {
+      const bar = BARS[Math.floor(step / 8) % 4];
+      const beat = step % 8;
+      if (beat === 0 || beat === 4) tone(bar.bass, next, STEP * 1.8, 'triangle', 0.55, musicGain!);
+      if (beat === 3 || beat === 7) tone(bar.bass * 2, next, STEP * 0.8, 'triangle', 0.3, musicGain!);
+      if (beat === 2 || beat === 6) for (const f of bar.chord) tone(f, next, STEP * 1.2, 'triangle', 0.09, musicGain!);
+      const note = TUNE[step % TUNE.length];
+      if (note) {
+        tone(note, next, STEP * 1.6, 'triangle', 0.3, musicGain!);
+        tone(note * 2, next, STEP * 0.9, 'sine', 0.05, musicGain!);
       }
-      if (step % 2 === 0) tone(MELODY[(step / 2) % MELODY.length], next, beat * 1.5, 'triangle', 0.12, musicGain!);
-      next += beat;
+      shaker(next, beat % 2 ? 0.05 : 0.11);
+      next += STEP;
       step++;
     }
   };
   schedule();
-  musicTimer = window.setInterval(schedule, 400);
+  musicTimer = window.setInterval(schedule, 300);
 }
 
 export function stopMusic() {
   if (musicTimer !== undefined) clearInterval(musicTimer);
   musicTimer = undefined;
+  // Fade out quickly so notes already queued don't keep playing after mute.
+  if (ctx && musicGain) {
+    musicGain.gain.cancelScheduledValues(ctx.currentTime);
+    musicGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+  }
 }
 
 document.addEventListener('visibilitychange', () => {
