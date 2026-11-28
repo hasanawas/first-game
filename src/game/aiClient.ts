@@ -5,6 +5,7 @@ import { chooseMove } from './ai';
 let worker: Worker | null = null;
 try {
   worker = new Worker(new URL('./aiWorker.ts', import.meta.url), { type: 'module' });
+  worker.addEventListener('error', () => (worker = null));
 } catch {
   worker = null;
 }
@@ -13,13 +14,22 @@ try {
 export function askComputer(board: Board, player: Player, level: Difficulty, minMs = 450): Promise<number> {
   const started = Date.now();
   const result = new Promise<number>((resolve) => {
-    if (!worker) return resolve(chooseMove(board, player, level));
+    const local = () => setTimeout(() => resolve(chooseMove(board, player, level)), 30);
+    if (!worker) return local();
     const w = worker;
-    const onMsg = (e: MessageEvent<number>) => {
+    const done = (col: number) => {
       w.removeEventListener('message', onMsg);
-      resolve(e.data);
+      w.removeEventListener('error', onErr);
+      resolve(col);
+    };
+    const onMsg = (e: MessageEvent<number>) => done(e.data);
+    // If the background worker can't run here, think on the main thread instead.
+    const onErr = () => {
+      worker = null;
+      done(chooseMove(board, player, level));
     };
     w.addEventListener('message', onMsg);
+    w.addEventListener('error', onErr);
     w.postMessage({ board, player, level });
   });
   return result.then((col) => new Promise((r) => setTimeout(() => r(col), Math.max(0, minMs - (Date.now() - started)))));
