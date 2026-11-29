@@ -8,6 +8,7 @@ import { checkDailyReward } from '../daily';
 import { bigBtn, backBtn } from './home';
 import { syncLobby } from '../lobby';
 import { showGuide, guideHidden } from '../guide';
+import { isNativeApp, APP_DOWNLOAD_URL } from '../../platform';
 
 export function loginScreen(root: HTMLElement) {
   if (!api.online) return go('/');
@@ -117,6 +118,8 @@ export function settingsScreen(root: HTMLElement) {
       toggle('vibration', '📳 Vibration', (on) => on && vibrate(50)),
       toggle('robotTimer', '⏱️ Timer vs Robot (5 and 6)'),
       h('button', { class: 'btn', onclick: () => showGuide() }, '📖 How to play'),
+      // Only on the website: people already in the app don't need it.
+      !isNativeApp && h('button', { class: 'btn', onclick: () => (location.href = APP_DOWNLOAD_URL) }, '📲 Get the Android app'),
       p
         ? h('button', { class: 'btn', onclick: () => api.signOut().then(() => (syncLobby(), toast('Signed out'), go('/'))) }, 'Sign out')
         : api.online && bigBtn('🔑', 'Sign in', 'or make a new account', 'green', () => go('/login')),
