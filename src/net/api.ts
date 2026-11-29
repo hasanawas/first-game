@@ -256,7 +256,8 @@ export interface LeaderRow {
   points: number;
   wins: number;
 }
-export const leaderboard = async (period: 'all' | 'month' | 'week') => (await rpc<LeaderRow[] | null>('get_leaderboard', { period })) ?? [];
+export type Period = 'day' | 'week' | 'month' | 'all';
+export const leaderboard = async (period: Period) => (await rpc<LeaderRow[] | null>('get_leaderboard', { period })) ?? [];
 
 export async function economy(): Promise<{ pvp_entry: number; pvp_prize: number; ai_reward: Record<string, number>; turn_seconds: number }> {
   const fallback = { pvp_entry: 10, pvp_prize: 20, ai_reward: { easy: 2, medium: 4, hard: 6, super: 10 }, turn_seconds: 20 };

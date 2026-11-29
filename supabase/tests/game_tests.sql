@@ -76,6 +76,7 @@ select pg_temp.check((select diamonds from profiles where username = 'Alice') = 
 select pg_temp.check((select diamonds from profiles where username = 'bob_99') = 40, 'loser keeps 40');
 select pg_temp.check((select wins from profiles where username = 'Alice') = 1, 'win counted');
 select pg_temp.check((select points from get_leaderboard('week') where username = 'Alice') = 3, 'weekly leaderboard');
+select pg_temp.check((select points from get_leaderboard('day') where username = 'Alice') = 3, 'daily leaderboard');
 select pg_temp.check((select points from get_leaderboard('all') limit 1) = 3, 'all-time leaderboard');
 
 \echo '- room codes, child-safe chat and leaving early (forfeit)'
