@@ -3,7 +3,7 @@
 // It opens when the game starts or after signing in, unless the player ticked
 // "Don't show this again". It can always be opened from the home screen.
 import { h } from './dom';
-import { speak, stopVoice, voiceOn, setVoiceOn, canSpeak } from './voice';
+import { speak, stopVoice, voiceOn, setVoiceOn } from './voice';
 import { play, unlockAudio, setMusicQuiet } from '../audio';
 import { isNativeApp } from '../platform';
 import { Mascot } from './mascot';
@@ -153,7 +153,7 @@ interface Scene {
   title: string;
   text: string;
   buddy: string; // what Clinky says in the bubble
-  voice: string; // what Clinky says out loud (the voice-over)
+  voice: string; // what Clinky says out loud: recording public/voice/clinky-<scene number>.mp3
   ms: number;
   run: (d: Demo) => void;
 }
@@ -163,7 +163,7 @@ const SCENES: Scene[] = [
     title: 'Two players',
     text: 'You play the red coins. Your friend plays the yellow coins.',
     buddy: "Hi! I'm Clinky. Let me show you! 👋",
-    voice: "Hi! I'm Clinky, and I'll show you how to play Coin Clash. There are two players. You play the red coins, and your friend plays the yellow coins.",
+    voice: "Hi! I'm Clinky, and I'll show you how to play Coin Clash! There are two players. You play the red coins, and your friend plays the yellow coins.",
     ms: 6000,
     run: (d) => {
       d.at(600, () => {
@@ -338,7 +338,7 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
       h(
         'div',
         { class: 'guide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'How to play' },
-        h('div', { class: 'guide-head' }, h('h2', {}, 'How to play'), canSpeak() ? voiceBtn : null, h('button', { class: 'guide-x', 'aria-label': 'Close', onclick: () => close() }, '✕')),
+        h('div', { class: 'guide-head' }, h('h2', {}, 'How to play'), voiceBtn, h('button', { class: 'guide-x', 'aria-label': 'Close', onclick: () => close() }, '✕')),
         h('div', { class: 'guide-screen' }, h('div', { class: 'guide-buddy' }, buddy.el), demo.el, controls, needTap ? startCover : null),
         h('div', { class: 'guide-text' }, stepNo, title, text),
         dots,
@@ -374,16 +374,16 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
       paused = false;
       playBtn.textContent = '❚❚';
       s.run(demo);
-      if (!silent) say(s.voice);
+      if (!silent) say(i + 1);
     }
 
     /** Clinky says a line out loud; the video waits for the line to finish before moving on. */
-    function say(line: string) {
+    function say(recording: number) {
       startCover.remove(); // playing (or Next was tapped), so the Play button goes
       unlockAudio();
       const mine = ++scene;
       speaking = true;
-      speak(line).then(() => {
+      speak(recording).then(() => {
         if (mine === scene) speaking = false;
       });
     }
@@ -392,7 +392,7 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
       setVoiceOn(!voiceOn());
       voiceBtn.textContent = voiceOn() ? '🔊' : '🔇';
       if (!voiceOn()) speaking = false;
-      else if (!paused && !trying) say(SCENES[i].voice);
+      else if (!paused && !trying) say(i + 1);
     }
 
     function begin() {
@@ -422,17 +422,17 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
       task1();
     }
 
-    function setTask(t: string, p: string, says: string) {
+    function setTask(t: string, p: string, says: string, recording: number) {
       title.textContent = t;
       text.textContent = p;
-      say(p);
+      say(recording);
       buddy.set('happy');
       buddy.say(says, 0);
     }
 
     // Task 1: drop any coin.
     function task1() {
-      setTask('Your turn! (1 of 2)', 'Tap any column on the board to drop your red coin.', 'Go on, tap a column! 👆');
+      setTask('Your turn! (1 of 2)', 'Tap any column on the board to drop your red coin.', 'Go on, tap a column! 👆', 7);
       demo.board.classList.add('tappable');
       demo.say('🔴 Your turn', 'red');
       demo.onTap = (c) => {
@@ -452,7 +452,7 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
     function task2() {
       demo.clear();
       [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [3, 2]].forEach(([c, p]) => demo.drop(c, p as 1 | 2, { quiet: true }));
-      setTask('Win the game! (2 of 2)', 'You have 3 red coins in a row. Tap a glowing column to make 4 in a row!', 'So close! Tap a glowing column ✨');
+      setTask('Win the game! (2 of 2)', 'You have 3 red coins in a row. Tap a glowing column to make 4 in a row!', 'So close! Tap a glowing column ✨', 8);
       demo.board.classList.add('tappable');
       demo.say('🔴 Make 4 in a row!', 'red');
       demo.light([0, 4]);
@@ -470,7 +470,7 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
           demo.say('🎉 You win!', 'ok');
           play('win');
           buddy.react('cheer', "You did it! You're ready! 🎉");
-          say("You did it! You're ready to play. Have fun!");
+          say(9);
           title.textContent = "You're ready!";
           text.textContent = 'Now pick a game on the home screen and have fun.';
           next.textContent = "Let's play! 🎉";
