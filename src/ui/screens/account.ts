@@ -7,7 +7,7 @@ import { levelForXp, xpForLevel } from '../../game/progress';
 import { checkDailyReward } from '../daily';
 import { bigBtn, backBtn } from './home';
 import { syncLobby } from '../lobby';
-import { showGuide, guideHidden } from '../guide';
+import { showGuide } from '../guide';
 import { isNativeApp, APP_DOWNLOAD_URL } from '../../platform';
 
 export function loginScreen(root: HTMLElement) {
@@ -53,7 +53,6 @@ export function loginScreen(root: HTMLElement) {
             sessionStorage.removeItem('afterLogin');
             location.hash = back || '#/';
             checkDailyReward();
-            if (!guideHidden()) showGuide({ startup: true });
           } catch (err) {
             toast(errorText(err));
           } finally {

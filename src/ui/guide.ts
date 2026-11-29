@@ -1,42 +1,32 @@
 // "How to play": first a short animated video (Clinky explains each step on a
 // little board), then "Try it yourself": two easy moves on a practice board.
-// It opens when the game starts or after signing in, unless the player ticked
-// "Don't show this again". It can always be opened from the home screen.
+// It opens by itself only once, the first time the game starts on a device.
+// After that it can be opened any time from the How to button.
 import { h } from './dom';
 import { speak, stopVoice, voiceOn, setVoiceOn } from './voice';
 import { play, unlockAudio, setMusicQuiet } from '../audio';
 import { isNativeApp } from '../platform';
 import { Mascot } from './mascot';
 
-const HIDE_KEY = 'coinclash.hideGuide';
+const SEEN_KEY = 'coinclash.hideGuide'; // kept from the old "Don't show again" tick, so anyone who ticked it isn't shown it again
 const C = 7; // columns on the little board
 const R = 5; // rows
 
-export function guideHidden(): boolean {
+function guideSeen(): boolean {
   try {
-    return localStorage.getItem(HIDE_KEY) === '1';
+    return localStorage.getItem(SEEN_KEY) === '1';
   } catch {
     return false;
   }
 }
 
-function setHidden(on: boolean) {
-  try {
-    if (on) localStorage.setItem(HIDE_KEY, '1');
-    else localStorage.removeItem(HIDE_KEY);
-  } catch {
-    /* private mode */
-  }
-}
-
-/** Show the guide once per visit (unless the player turned it off), right after the start-up logo. */
+/** Show the guide by itself only the very first time the game starts on this device. */
 export function maybeShowGuide(): Promise<void> {
-  if (guideHidden()) return Promise.resolve();
+  if (guideSeen()) return Promise.resolve();
   try {
-    if (sessionStorage.getItem('coinclash.guideSeen')) return Promise.resolve();
-    sessionStorage.setItem('coinclash.guideSeen', '1');
+    localStorage.setItem(SEEN_KEY, '1');
   } catch {
-    /* ignore */
+    /* private mode: it may show again next time, which is fine */
   }
   return showGuide({ startup: true });
 }
@@ -300,9 +290,8 @@ const SCENES: Scene[] = [
 ];
 
 /**
- * startup: shown by itself when the game starts (or after signing in), on a plain background
- * before the home screen, with the "Don't show this again" tick. From the How to play
- * button it shows without the tick.
+ * startup: shown by itself the first time the game starts, on a plain background
+ * before the home screen. From the How to button it shows over the current screen.
  */
 export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
   document.querySelector('.guide-wrap')?.remove();
@@ -322,7 +311,6 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
     const time = h('span', { class: 'guide-time' });
     const dots = h('div', { class: 'dots' }, ...SCENES.map((_, n) => h('i', { onclick: () => go(n) })), h('i', { class: 'try-dot', onclick: () => tryIt() }));
     const playBtn = h('button', { class: 'guide-play', 'aria-label': 'Pause', onclick: () => togglePause() }, '❚❚');
-    const hide = h('input', { type: 'checkbox', checked: guideHidden() });
     const back = h('button', { class: 'btn', 'aria-label': 'Back', onclick: () => (trying ? go(SCENES.length - 1) : go(i - 1)) }, '◀');
     const next = h('button', { class: 'btn primary big', onclick: () => onNext() }, 'Next ▶');
     const stepNo = h('span', { class: 'step-no' });
@@ -342,7 +330,6 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
         h('div', { class: 'guide-screen' }, h('div', { class: 'guide-buddy' }, buddy.el), demo.el, controls, needTap ? startCover : null),
         h('div', { class: 'guide-text' }, stepNo, title, text),
         dots,
-        opts.startup ? h('label', { class: 'guide-check' }, hide, h('span', { class: 'tick' }), "Don't show this again") : null,
         h('div', { class: 'guide-actions' }, back, next),
       ),
     );
@@ -515,7 +502,6 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
     window.addEventListener('resize', fitCard);
 
     function close() {
-      if (opts.startup) setHidden(hide.checked);
       stopVoice();
       setMusicQuiet(false);
       cancelAnimationFrame(raf);
