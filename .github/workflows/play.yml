@@ -1,0 +1,94 @@
+# Builds the Google Play version of Coin Clash (a signed .aab "app bundle").
+#
+# - Every push to "main", or "Actions -> Google Play release -> Run workflow":
+#   builds coin-clash.aab and attaches it to the run under "Artifacts".
+# - If the PLAY_SERVICE_ACCOUNT_JSON secret is set, it also uploads the bundle to
+#   Google Play (closed testing track by default), so testers get the update.
+#
+# Needs these repository secrets (Settings -> Secrets and variables -> Actions):
+#   RELEASE_KEYSTORE_BASE64    your private upload key, as text
+#   RELEASE_KEYSTORE_PASSWORD  its password
+#   PLAY_SERVICE_ACCOUNT_JSON  (optional) lets GitHub upload to Google Play for you
+# Optional repository variables: PLAY_TRACK (default "alpha" = closed testing),
+# PLAY_RELEASE_STATUS (default "completed"). Full guide: docs/GOOGLE_PLAY.md
+name: Google Play release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Play track: internal, alpha (closed testing), beta (open testing) or production'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - name: Check the upload key is set up
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::No RELEASE_KEYSTORE_BASE64 secret yet, so no Play bundle was built. See docs/GOOGLE_PLAY.md, step 3."
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - uses: actions/setup-node@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+        if: env.HAS_KEY == 'true'
+      - name: Build the game and copy it into the Android project
+        if: env.HAS_KEY == 'true'
+        run: npm run android:sync
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - name: Build the signed app bundle (.aab)
+        if: env.HAS_KEY == 'true'
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: upload
+          # Google Play needs a bigger number for every upload.
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          export RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/upload.keystore"
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab ../coin-clash.aab
+          rm -f "$RUNNER_TEMP/upload.keystore"
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          name: coin-clash-aab-${{ github.run_number }}
+          path: coin-clash.aab
+      - name: Upload to Google Play
+        if: env.HAS_KEY == 'true' && env.HAS_PLAY == 'true'
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.hasanawas.coinclash
+          releaseFiles: coin-clash.aab
+          track: ${{ inputs.track || vars.PLAY_TRACK || 'alpha' }}
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}

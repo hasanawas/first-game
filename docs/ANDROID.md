@@ -34,8 +34,8 @@ The online features use the same Supabase settings as the website
 (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` repository variables).
 
 Test builds are signed with a test key kept in the repo (`android/app/test-signing.keystore`),
-so each new build can update the previous one. **For Google Play you'll need a private
-release key** instead; I can set that up when you're ready to publish.
+so each new build can update the previous one. The Google Play version is signed with a
+private upload key instead (kept in GitHub secrets): see [GOOGLE_PLAY.md](GOOGLE_PLAY.md).
 
 ## Building it yourself (optional)
 
@@ -53,5 +53,5 @@ npm run android:open   # open in Android Studio, then Build → Build APK(s)
 - **Later:** true nearby play without internet (Wi-Fi hotspot / local network discovery),
   using a native plugin. The website can't do this because browsers aren't allowed to
   search the local network.
-- **Optional:** publishing to Google Play (one-time $25 developer fee, which is the only
-  paid step; sharing the APK file directly stays free).
+- **Google Play:** see [GOOGLE_PLAY.md](GOOGLE_PLAY.md) (one-time $25 developer fee, which is
+  the only paid step; sharing the APK file directly stays free).
