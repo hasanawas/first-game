@@ -59,18 +59,26 @@ export interface ResultOpts {
   reward?: string;
   again?: string;
   win?: boolean;
+  /** Don't throw confetti again (the card is shown a second time). */
+  quiet?: boolean;
+  /** A short line such as "💬 Sam wants a rematch!" */
+  note?: string;
+  /** Show a big "Rematch" button with this label; the "again" button becomes a small one. */
+  rematch?: string;
   /** Show "Add as friend" for the other player. */
   friend?: { name: string; add: () => Promise<string> };
 }
 
-/** Shows the end-of-game card. Resolves 'again' or 'home'. */
 /** How long the finished board stays on screen before the result card, so players can look at it. */
 export const BOARD_LOOK_MS = 3500;
 
-export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
-  if (o.win) confetti();
+export type ResultChoice = 'rematch' | 'again' | 'home';
+
+/** Shows the end-of-game card. Resolves 'rematch', 'again' or 'home'. */
+export function showResult(o: ResultOpts): Promise<ResultChoice> {
+  if (o.win && !o.quiet) confetti();
   return new Promise((resolve) => {
-    const done = (v: 'again' | 'home') => {
+    const done = (v: ResultChoice) => {
       wrap.remove();
       resolve(v);
     };
@@ -86,15 +94,29 @@ export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
         h('h2', {}, o.title),
         o.text ? h('p', {}, o.text) : null,
         rewardEl,
+        o.note ? h('div', { class: 'result-note' }, o.note) : null,
         o.friend ? friendBtn(o.friend) : null,
-        h(
-          'div',
-          { class: 'actions' },
-          h('button', { class: 'big-btn green', onclick: () => done('again') }, h('span', { class: 'ico' }, '🔄'), h('span', {}, h('b', {}, o.again ?? 'Play again'))),
-          h('button', { class: 'btn ghost', onclick: () => done('home') }, '🏠 Home'),
-          // Hide the card for a while to look at the finished board again.
-          h('button', { class: 'btn ghost', onclick: () => wrap.classList.add('peek') }, '👀 Board'),
-        ),
+        o.rematch
+          ? h(
+              'div',
+              { class: 'actions' },
+              h('button', { class: 'big-btn green rematch-btn', onclick: () => done('rematch') }, h('span', { class: 'ico' }, '🔄'), h('span', {}, h('b', {}, o.rematch))),
+              h(
+                'div',
+                { class: 'actions-row' },
+                h('button', { class: 'btn ghost', onclick: () => done('again') }, o.again ?? 'New game'),
+                h('button', { class: 'btn ghost', onclick: () => done('home') }, '🏠 Home'),
+                h('button', { class: 'btn ghost', 'aria-label': 'Look at the board', onclick: () => wrap.classList.add('peek') }, '👀'),
+              ),
+            )
+          : h(
+              'div',
+              { class: 'actions' },
+              h('button', { class: 'big-btn green', onclick: () => done('again') }, h('span', { class: 'ico' }, '🔄'), h('span', {}, h('b', {}, o.again ?? 'Play again'))),
+              h('button', { class: 'btn ghost', onclick: () => done('home') }, '🏠 Home'),
+              // Hide the card for a while to look at the finished board again.
+              h('button', { class: 'btn ghost', onclick: () => wrap.classList.add('peek') }, '👀 Board'),
+            ),
       ),
       h('button', { class: 'btn primary peek-back', onclick: () => wrap.classList.remove('peek') }, '🏆 Back to result'),
     );

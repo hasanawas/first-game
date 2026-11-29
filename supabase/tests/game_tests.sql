@@ -361,6 +361,45 @@ begin
   end;
 end $$;
 
+\echo '- rematch: same game type, the other player says yes, turns swap'
+do $$
+declare old games; g games; g2 games;
+begin
+  reset role;
+  update profiles set diamonds = 200 where username in ('Alice', 'bob_99');
+  set role authenticated;
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  old := create_room(null, 6);
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+  old := join_room(old.code);
+  begin
+    perform request_rematch(old.id);
+    raise exception 'TEST FAILED: rematch before the game ended';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  old := forfeit_game(old.id);
+  -- Bob asks for a rematch.
+  g := request_rematch(old.id);
+  perform pg_temp.check(g.status = 'waiting' and g.mode = 6 and g.rematch_of = old.id, 'rematch room has the same game type');
+  perform pg_temp.check(g.invitee = '00000000-0000-0000-0000-00000000000a', 'the other player is invited');
+  perform pg_temp.check((request_rematch(old.id)).id = g.id, 'asking twice gives the same request');
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  begin
+    perform request_rematch(old.id);
+    raise exception 'TEST FAILED: outsider asked for a rematch';
+  exception when others then
+    if sqlerrm like 'TEST FAILED%' then raise; end if;
+  end;
+  -- Alice taps Rematch too: the game starts.
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+  g2 := request_rematch(old.id);
+  perform pg_temp.check(g2.id = g.id and g2.status = 'active', 'second tap starts the rematch');
+  perform pg_temp.check(g2.player1 = old.player2 and g2.player2 = old.player1, 'the player who went second now goes first');
+  perform pg_temp.check(array_length(g2.board, 1) = 130, 'rematch board is 13 x 10');
+end $$;
+select pg_temp.check((select diamonds from profiles where username = 'bob_99') = 180, 'rematch takes the normal entry fee');
+
 \echo '- a player can delete their own account and everything linked to it'
 reset role;
 insert into auth.users (id, raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000dd', '{"username":"leaving"}');

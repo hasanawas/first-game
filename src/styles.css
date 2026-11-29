@@ -1071,3 +1071,48 @@ body.in-game .screen { padding-top: calc(env(safe-area-inset-top) + 10px); paddi
 }
 @keyframes start-pulse { 50% { transform: scale(1.08); } }
 .guide-start:active .guide-start-play { transform: translateY(3px); box-shadow: 0 2px 0 var(--red-d); animation: none; }
+
+/* Game requests: pick the game type for a friend, waiting for an answer, "X wants to play!" */
+.play-request { z-index: 50; } /* above the result card, so a rematch request is never hidden */
+.modal .mode-tag { margin: 6px auto 4px; width: max-content; max-width: 100%; }
+.pcard-full .mode-tag { margin: 0; }
+.type-pick .pc-face { margin: 0 auto 6px; width: 64px; height: 64px; font-size: 38px; }
+.type-pick p { margin: 0 0 10px; }
+.type-list { display: grid; gap: 10px; }
+.type-btn {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 14px; text-align: left;
+  background: var(--cream2); color: var(--navy); border: 3px solid var(--navy); border-radius: 14px;
+  box-shadow: 0 5px 0 var(--navy-d); cursor: pointer; transition: transform .12s, box-shadow .12s;
+}
+.type-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--navy-d); }
+.type-btn.last { background: var(--mustard); }
+.type-btn .type-n {
+  flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--red); color: var(--cream2); font: 28px var(--slab); box-shadow: inset 0 -4px 0 var(--red-d);
+}
+.type-btn .type-txt { display: flex; flex-direction: column; min-width: 0; }
+.type-btn b { font: 20px var(--slab); font-weight: 400; letter-spacing: .3px; }
+.type-btn small { font-size: 14px; color: var(--ink-soft); }
+.invite-wait .spinner { margin: 6px auto; }
+/* Result card with a Rematch button */
+.result .actions-row { grid-column: 1 / -1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 52px; gap: 8px; }
+.result .actions-row .btn { min-width: 0; padding-left: 6px; padding-right: 6px; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result-note {
+  display: inline-block; margin: 4px 0; padding: 6px 12px; border-radius: 12px; background: var(--cream);
+  border: 2px solid var(--navy); color: var(--navy); font-weight: 700; animation: reward-pop .5s .8s cubic-bezier(.3, 1.8, .5, 1) both;
+}
+.rematch-btn .ico { animation: spin-once 1.2s .6s ease-in-out both; }
+@keyframes spin-once { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@media (max-height: 640px) {
+  .type-btn { min-height: 54px; padding: 6px 12px; }
+  .type-btn .type-n { width: 38px; height: 38px; font-size: 22px; }
+  .type-pick .pc-face { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rematch-btn .ico, .result-note { animation: none; } }
+.invite-wait .pc-face { margin: 0 auto 6px; }
+.result .rematch-btn { min-height: 66px; padding: 10px 18px; }
+@media (max-height: 680px) {
+  .result .rematch-btn { min-height: 58px; }
+  .result .actions { gap: 8px; margin-top: 10px; }
+  .result-note { margin: 2px 0; padding: 4px 10px; font-size: 15px; }
+}

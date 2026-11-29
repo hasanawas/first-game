@@ -1,4 +1,5 @@
-import { settings } from '../../settings';
+import { pickGameType } from '../requests';
+import type { Mode } from '../../game/board';
 import { h, toast, errorText } from '../dom';
 import { go } from '../router';
 import * as api from '../../net/api';
@@ -104,7 +105,7 @@ export function friendsScreen(root: HTMLElement) {
     people.sort((x, y) => Number(y.f.incoming && y.f.status === 'pending') - Number(x.f.incoming && x.f.status === 'pending'));
     if (!people.length) list.append(h('div', { class: 'note' }, 'No friends yet. Search for a name above! 👆'));
     for (const { f, bot } of people) {
-      const play = () => (bot ? playBot(bot) : challenge(f.username, f.id));
+      const play = () => playWith(f.username, f.id, bot);
       const remove = () => (bot ? (setBotFriend(bot.id, null), draw()) : api.removeFriend(f.id).then(draw));
       const answer = (yes: boolean) => (bot ? (setBotFriend(bot.id, yes ? 'yes' : null), draw()) : api.respondFriend(f.id, yes).then(draw));
       const actions =
@@ -157,7 +158,7 @@ export function friendsScreen(root: HTMLElement) {
       if (!hits.length) results.append(h('div', { class: 'note' }, `No player called “${q}” 🤔`));
       for (const p of hits) {
         const isFriend = friendIds.has(p.id);
-        const playHit = () => (p.bot ? playBot(p.bot) : challenge(p.username, p.id));
+        const playHit = () => playWith(p.username, p.id, p.bot);
         results.append(
           h(
             'div',
@@ -200,9 +201,17 @@ export function friendsScreen(root: HTMLElement) {
     searchTimer = window.setTimeout(search, 250);
   });
 
-  async function challenge(username: string, id: string) {
+  /** Pick 4, 5 or 6 in a row, then send the game request. */
+  async function playWith(username: string, id: string, bot?: Bot) {
+    const mode = await pickGameType(username, bot?.face ?? faceFor(username));
+    if (!mode) return;
+    if (bot) return playBot(bot, mode);
+    challenge(username, id, mode);
+  }
+
+  async function challenge(username: string, id: string, mode: Mode) {
     try {
-      const g = await api.createRoom(username, settings.mode);
+      const g = await api.createRoom(username, mode);
       inviteToLobby(id, g);
       go(g.status === 'active' ? `/game/${g.id}` : `/room/wait/${g.id}`);
     } catch (e) {

@@ -7,10 +7,11 @@ import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
 import { PlayerCards, Countdown, modeTag } from '../players';
 import { showResult, BOARD_LOOK_MS, closeResult } from '../celebrate';
-import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx, setMode, MODES, ROWS } from '../../game/board';
+import { Mode, isMode, Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx, setMode, MODES, ROWS } from '../../game/board';
 import { settings } from '../../settings';
 import { askComputer } from '../../game/aiClient';
 import { resultFriend } from '../profile';
+import { waitingFor } from '../requests';
 import { botById, botNearLevel, faceFor, recordBotResult, botFriends, setBotFriend, Bot } from '../../game/bots';
 import { CHAT_EMOJIS } from '../../game/chat';
 import { chatButton, emojiRow } from '../chatButton';
@@ -26,7 +27,9 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
   const me = api.me();
   if (!me) return go('/online');
   const bot: Bot = botById(params[0]) ?? botNearLevel(levelForXp(me.xp));
-  const gameMode = settings.mode;
+  // The game type picked for this match (from Friends or a request), else the one on the home screen.
+  const asked = Number(params[1]);
+  const gameMode: Mode = isMode(asked) ? asked : settings.mode;
   setMode(gameMode);
   const TURN_MS = MODES[gameMode].seconds * 1000; // 0 = no timer (4 in a row)
 
@@ -271,23 +274,50 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       }, 4000 + Math.random() * 5000);
     }
     const paid = result?.paid ?? 0;
-    const again = wantsRematch && !leaves ? `Rematch ${bot.name}` : 'Find a new game';
-    const res = await showResult({
-      again,
-      friend: botFriends()[bot.id] ? undefined : await resultFriend(bot.name),
-      ...(winner === 0
-        ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.' }
-        : won
-          ? { emoji: '🏆', title: 'You win!', text: `You beat ${bot.name}!`, reward: `+${paid || prize} 💎`, win: true }
-          : { emoji: timedOut ? '⏰' : '😅', title: timedOut ? 'Time up!' : 'Good try!', text: timedOut ? `You ran out of time, so ${bot.name} wins.` : `${bot.name} got ${gameMode} in a row.`, reward: `-${stake} 💎` }),
-    });
-    if (!alive) return;
-    if (res === 'again' && wantsRematch && !leaves) {
-      start();
-      return;
+    const friend = botFriends()[bot.id] ? undefined : await resultFriend(bot.name);
+    let canRematch = !leaves;
+    let first = true;
+    while (alive) {
+      const res = await showResult({
+        again: canRematch ? 'New game' : 'Find a new game',
+        rematch: canRematch ? `Rematch ${bot.name}` : undefined,
+        note: canRematch && wantsRematch ? `💬 ${bot.name} wants a rematch!` : undefined,
+        quiet: !first,
+        friend,
+        ...(winner === 0
+          ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.' }
+          : won
+            ? { emoji: '🏆', title: 'You win!', text: `You beat ${bot.name}!`, reward: `+${paid || prize} 💎`, win: true }
+            : { emoji: timedOut ? '⏰' : '😅', title: timedOut ? 'Time up!' : 'Good try!', text: timedOut ? `You ran out of time, so ${bot.name} wins.` : `${bot.name} got ${gameMode} in a row.`, reward: `-${stake} 💎` }),
+      });
+      first = false;
+      if (!alive) return;
+      if (res === 'rematch') {
+        const answer = await askRematch(wantsRematch, botLost);
+        if (!alive) return;
+        if (answer === 'yes') return void start();
+        if (answer === 'no') canRematch = false;
+        continue;
+      }
+      return void go(res === 'again' ? '/online' : '/');
     }
-    if (res === 'again') go('/online');
-    else go('/');
+  }
+
+  /**
+   * Ask for a rematch and wait for an answer like a person would give: quick and
+   * almost always yes if they asked for one, otherwise it depends on their mood.
+   */
+  async function askRematch(theyAsked: boolean, theyLost: boolean): Promise<'yes' | 'no' | 'cancel'> {
+    let cancelled = false;
+    const w = waitingFor({ face: bot.face, name: bot.name, mode: gameMode, rematch: true });
+    w.onCancel(() => (cancelled = true));
+    const yesChance = theyAsked ? 0.95 : theyLost ? 0.62 - bot.sore * 0.4 : 0.7;
+    wait(theyAsked ? 1000 + Math.random() * 1500 : 2000 + Math.random() * 3500).then(() => {
+      if (Math.random() < yesChance) w.yes(`${bot.name} said yes! 🎉`);
+      else w.no(pick([`${bot.name} said no thanks 🙈`, `${bot.name} has to go now. Bye! 👋`, `${bot.name} wants a break 😴`]));
+    });
+    const ok = await w.result;
+    return ok ? 'yes' : cancelled ? 'cancel' : 'no';
   }
 
   async function leave() {

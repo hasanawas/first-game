@@ -54,6 +54,7 @@ export interface Game {
   win_cells: number[] | null;
   end_reason: string | null;
   mode?: 4 | 5 | 6; // missing before migration 005: then work it out from the board size
+  rematch_of?: string | null; // the finished game this one is a rematch of (migration 010)
   stake: number;
   prize: number;
   updated_at: string;
@@ -89,6 +90,8 @@ function friendly(msg: string): string {
     return 'Sign-up is not set up yet: the game owner must turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email).';
   if (/Could not find the function public\.(find_match|create_room|start_ai_game|start_bot_match)/i.test(msg))
     return 'Game modes are not switched on yet: the game owner must run 005_game_modes.sql in Supabase.';
+  if (/Could not find the function public\.request_rematch/i.test(msg))
+    return 'Rematch is not switched on yet: the game owner must run 010_rematch.sql in Supabase.';
   if (/Could not find the function public\.delete_my_account/i.test(msg))
     return 'Deleting accounts is not set up yet: the game owner must run 009_delete_account.sql in Supabase.';
   if (/Could not find the function public\.(buy_coin|use_coin)/i.test(msg))
@@ -187,6 +190,8 @@ export const joinRoom = (code: string) => rpc<Game>('join_room', { room_code: co
 export const cancelRoom = (id: string) => rpc<void>('cancel_room', { game_id: id });
 export const makeMove = (id: string, col: number) => rpc<Game>('make_move', { game_id: id, col });
 export const claimTimeout = (id: string) => rpc<Game>('claim_timeout', { game_id: id });
+/** Ask the other player for a rematch, or say yes if they already asked. */
+export const requestRematch = (id: string) => rpc<Game>('request_rematch', { game_id: id });
 export const forfeit = (id: string) => rpc<Game>('forfeit_game', { game_id: id });
 
 // A function returning a row type gives back an all-null object when there is no row.
@@ -349,6 +354,10 @@ export interface LobbyInvite {
   to: string;
   code: string;
   gameId: string;
+  /** Game type: 4, 5 or 6 in a row. */
+  mode?: number;
+  /** Set when this is a rematch: the id of the game that just finished. */
+  rematchOf?: string;
 }
 
 /**
@@ -371,9 +380,17 @@ export function joinLobby(onPlayers: (list: LobbyPlayer[]) => void, onInvite: (i
     if (status === 'SUBSCRIBED' && p) ch.track({ id: p.id, username: p.username, xp: p.xp });
   });
   return {
-    invite: (to: string, game: Game) => {
+    invite: (to: string, game: Game, rematchOf?: string) => {
       if (!p) return;
-      ch.send({ type: 'broadcast', event: 'invite', payload: { from: { id: p.id, username: p.username, xp: p.xp }, to, code: game.code, gameId: game.id } });
+      const payload: LobbyInvite = {
+        from: { id: p.id, username: p.username, xp: p.xp },
+        to,
+        code: game.code ?? '',
+        gameId: game.id,
+        mode: game.mode,
+        rematchOf: rematchOf ?? game.rematch_of ?? undefined,
+      };
+      ch.send({ type: 'broadcast', event: 'invite', payload });
     },
     leave: () => {
       client().removeChannel(ch);

@@ -2,6 +2,8 @@
 // Live updates come through Supabase Realtime, with a slow backup check every few seconds.
 import { faceFor } from '../../game/bots';
 import { resultFriend } from '../profile';
+import { waitingFor } from '../requests';
+import { inviteToLobby, REMATCH_WAIT_MS } from '../lobby';
 import { h, toast, errorText, modal } from '../dom';
 import { go, setLeaveGuard } from '../router';
 import { BoardView } from '../boardView';
@@ -168,17 +170,86 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     api.refreshProfile();
     await new Promise((r) => setTimeout(r, BOARD_LOOK_MS));
     if (!alive) return;
-    const themName = profiles[pidOf(mine === 1 ? 2 : 1) ?? '']?.username;
+    const themId = pidOf(mine === 1 ? 2 : 1);
+    const themName = profiles[themId ?? '']?.username;
     const friend = await resultFriend(themName);
-    const res = await showResult({
-      friend,
-      ...(draw
-        ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.', again: 'Play again' }
-        : won
-          ? { emoji: '🏆', title: 'You win!', text: why[g.end_reason ?? ''] ?? 'Amazing!', reward: `+${g.prize} 💎`, win: true }
-          : { emoji: '😅', title: 'Good try!', text: why[g.end_reason ?? ''] ?? 'You will get them next time!', reward: `-${g.stake} 💎`, again: 'Play again' }),
+    let canRematch = !!themId && !!themName;
+    let first = true;
+    while (alive) {
+      const res = await showResult({
+        friend,
+        quiet: !first,
+        rematch: canRematch ? `Rematch ${themName}` : undefined,
+        ...(draw
+          ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.', again: canRematch ? 'New game' : 'Play again' }
+          : won
+            ? { emoji: '🏆', title: 'You win!', text: why[g.end_reason ?? ''] ?? 'Amazing!', reward: `+${g.prize} 💎`, win: true, again: canRematch ? 'New game' : undefined }
+            : { emoji: '😅', title: 'Good try!', text: why[g.end_reason ?? ''] ?? 'You will get them next time!', reward: `-${g.stake} 💎`, again: canRematch ? 'New game' : 'Play again' }),
+      });
+      first = false;
+      if (!alive) return;
+      if (res === 'rematch') {
+        const answer = await askRematch(g, themId!, themName!);
+        if (!alive || answer === 'yes') return;
+        if (answer === 'no') canRematch = false;
+        continue;
+      }
+      return void go(res === 'again' ? '/online' : '/');
+    }
+  }
+
+  /**
+   * Ask the other player for a rematch of the same game type and wait for their answer.
+   * If they had already asked us, the new game starts straight away.
+   */
+  async function askRematch(old: api.Game, themId: string, themName: string): Promise<'yes' | 'no' | 'cancel'> {
+    const w = waitingFor({ face: faceFor(themName), name: themName, mode: gameMode, rematch: true });
+    let cancelled = false;
+    let room: api.Game | null = null;
+    let pollTimer: number | undefined;
+    w.onCancel(() => {
+      cancelled = true;
+      if (room) api.cancelRoom(room.id).catch(() => {});
     });
-    if (alive) go(res === 'again' ? '/online' : '/');
+    const startedAt = Date.now();
+    const poll = async () => {
+      if (!alive || cancelled || !room) return;
+      const now = await api.getGame(room.id).catch(() => null);
+      if (!alive || cancelled) return;
+      if (now?.status === 'active') return w.yes(`${themName} said yes! 🎉`);
+      if (now && now.status !== 'waiting') return w.no(`${themName} said no thanks 🙈`);
+      if (Date.now() - startedAt > REMATCH_WAIT_MS + 2000) {
+        api.cancelRoom(room.id).catch(() => {});
+        return w.no(`${themName} didn't answer. Maybe later!`);
+      }
+      pollTimer = window.setTimeout(poll, 1500);
+    };
+    try {
+      try {
+        room = await api.requestRematch(old.id);
+      } catch (e) {
+        // Before 010_rematch.sql is run, a rematch is a normal game request with the same game type.
+        if (!/010_rematch/.test(errorText(e))) throw e;
+        room = await api.createRoom(themName, gameMode);
+      }
+      if (cancelled) {
+        if (room.status === 'waiting') api.cancelRoom(room.id).catch(() => {});
+      } else if (room.status === 'active') w.yes(`${themName} said yes! 🎉`);
+      else {
+        inviteToLobby(themId, room, old.id);
+        poll();
+      }
+    } catch (e) {
+      w.no(errorText(e));
+    }
+    const ok = await w.result;
+    clearTimeout(pollTimer);
+    if (ok && alive && room) {
+      await api.refreshProfile();
+      go(`/game/${room.id}`);
+      return 'yes';
+    }
+    return cancelled ? 'cancel' : 'no';
   }
 
   async function move(col: number) {
