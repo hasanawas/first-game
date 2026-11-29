@@ -14,7 +14,7 @@ import { loginScreen, settingsScreen } from './ui/screens/account';
 import { coinsScreen, watchLevelUps } from './ui/screens/coins';
 import { applyCoinConfig } from './game/coins';
 import { initAuth, coinConfig } from './net/api';
-import { unlockAudio, audioRunning } from './audio';
+import { unlockAudio, audioRunning, playIntro } from './audio';
 import { checkDailyReward } from './ui/daily';
 import { syncLobby } from './ui/lobby';
 import { maybeShowGuide } from './ui/guide';
@@ -45,6 +45,13 @@ const tryAudio = () => {
 };
 window.addEventListener('pointerdown', tryAudio);
 window.addEventListener('keydown', tryAudio);
+
+// The start-up logo's rolling-coin sound (plays where sound is allowed before a tap, e.g. the app).
+{
+  // How far the coin's roll-in animation has got, so the sound matches it.
+  const roll = document.querySelector('#splash .sp-coin')?.getAnimations?.()[0];
+  if (roll) playIntro(Number(roll.currentTime ?? 0) / 1000);
+}
 
 // The start-up screen in index.html: a coin rolls in, COIN CLASH arrives, then it fades away.
 const splashDone = new Promise<void>((resolve) => {

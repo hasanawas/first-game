@@ -148,6 +148,66 @@ export function play(s: Sfx, delay = 0) {
   }
 }
 
+/**
+ * The start-up logo's sound: a coin rolling in fast, slowing down, a little hop,
+ * then a bright "ching" as it lands. `at` is how far into the logo animation we are
+ * (seconds), so the sound lines up even if the app took a moment to load.
+ * Browsers only allow sound before the first tap inside the app, not on a web page,
+ * so on the website it plays only if sound is already allowed.
+ */
+export function playIntro(at: number) {
+  if (!settings.sound) return;
+  const c = ac();
+  if (!c || !master) return;
+  if (c.state !== 'running') {
+    // Allowed only if resuming works without a tap (it does in the app); then start from where the logo is now.
+    const asked = performance.now();
+    c.resume().then(() => {
+      if (c.state === 'running') playIntro(at + (performance.now() - asked) / 1000);
+    }).catch(() => {});
+    return;
+  }
+  const t0 = c.currentTime - at; // when the logo animation started
+  const when = (s: number) => t0 + s;
+  // Rolling: quick metal ticks that slow down as the coin arrives (0 - 0.85 s).
+  let s = 0.02;
+  let gap = 0.035;
+  while (s < 0.82) {
+    if (when(s) > c.currentTime) tone(1800 + Math.random() * 500, when(s), 0.03, 'triangle', 0.05 + s * 0.06);
+    s += gap;
+    gap *= 1.07;
+  }
+  // A soft rumble under the ticks.
+  const roll = c.createBufferSource();
+  roll.buffer = c.createBuffer(1, Math.floor(c.sampleRate * 0.85), c.sampleRate);
+  const rd = roll.buffer.getChannelData(0);
+  for (let i = 0; i < rd.length; i++) rd[i] = Math.random() * 2 - 1;
+  const lp = c.createBiquadFilter();
+  lp.type = 'bandpass';
+  lp.frequency.value = 900;
+  lp.Q.value = 0.8;
+  const rg = c.createGain();
+  const startRoll = Math.max(c.currentTime, when(0));
+  rg.gain.setValueAtTime(0.0001, startRoll);
+  rg.gain.exponentialRampToValueAtTime(0.06, startRoll + 0.25);
+  rg.gain.exponentialRampToValueAtTime(0.0001, Math.max(startRoll + 0.3, when(0.86)));
+  roll.connect(lp).connect(rg).connect(master);
+  if (when(0.85) > c.currentTime) roll.start(startRoll);
+  // Lands and wobbles (0.85 s), hops (1.0 s) and lands with a bright "ching" (1.3 s).
+  if (when(0.85) > c.currentTime) tone(520, when(0.85), 0.08, 'triangle', 0.18, undefined, 300);
+  if (when(0.9) > c.currentTime) tone(300, when(0.9), 0.25, 'sine', 0.12, undefined, 600);
+  const ching = when(1.28);
+  if (ching > c.currentTime - 0.05) {
+    const at2 = Math.max(ching, c.currentTime);
+    // Metal coins ring with several bright, slightly out-of-tune overtones.
+    [[2093, 0.16, 1.1], [3140, 0.1, 0.9], [4410, 0.07, 0.7], [5600, 0.04, 0.5], [1046, 0.06, 0.6]].forEach(([f, v, d]) =>
+      tone(f, at2, d, 'sine', v),
+    );
+    // A little sparkle as COIN CLASH lands.
+    [2637, 3136, 3951, 4699].forEach((f, i) => tone(f, at2 + 0.12 + i * 0.06, 0.18, 'sine', 0.035));
+  }
+}
+
 export function vibrate(pattern: number | number[]) {
   // Works on Android browsers; iPhones ignore it (Apple doesn't allow it on the web).
   if (settings.vibration && 'vibrate' in navigator) navigator.vibrate(pattern);
