@@ -40,3 +40,8 @@ export function chatButton(send: (body: string, kind: 'emoji' | 'text') => void)
   }).observe(document.getElementById('screen')!, { childList: true });
   return btn;
 }
+
+/** A row of quick emojis under the board: one tap sends it. The rest are in the Chat box. */
+export function emojiRow(send: (body: string, kind: 'emoji' | 'text') => void): HTMLElement {
+  return h('div', { class: 'quick-emojis', 'aria-label': 'Send an emoji' }, ...CHAT_EMOJIS.slice(0, 6).map((e) => h('button', { class: 'emoji', onclick: () => send(e, 'emoji') }, e)));
+}

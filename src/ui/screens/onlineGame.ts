@@ -10,7 +10,7 @@ import { PlayerCards, Countdown } from '../players';
 import { showResult, closeResult } from '../celebrate';
 import * as api from '../../net/api';
 import { play, vibrate } from '../../audio';
-import { chatButton } from '../chatButton';
+import { chatButton, emojiRow } from '../chatButton';
 import { levelForXp } from '../../game/progress';
 import { boardLooks } from '../../game/coins';
 import { Player, Mode, MODES, isMode, setMode, modeOfBoard } from '../../game/board';
@@ -53,9 +53,10 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     h(
       'div',
       { class: 'game online' },
-      cardsSlot,
-      h('div', { class: 'status-row' }, buddy.el, status),
-      h('div', { class: 'board-area', style: { position: 'relative' } }, view.el, bubbles),
+      // Chat bubbles pop up under the player cards, never on top of the board.
+      h('div', { class: 'game-top' }, cardsSlot, h('div', { class: 'status-row' }, buddy.el, status), bubbles),
+      h('div', { class: 'board-area' }, view.el),
+      emojiRow((b, k) => chat(b, k)),
       h('div', { class: 'game-actions' }, leaveBtn, chatButton((b, k) => chat(b, k))),
     ),
   );

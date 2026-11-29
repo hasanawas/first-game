@@ -310,15 +310,16 @@ input:focus { border-color: var(--purple); }
 }
 .phrase { font-size: 16px; font-weight: 600; padding: 0 14px; }
 .emoji:active, .phrase:active { transform: translateY(3px) scale(.95); box-shadow: 0 1px 0 #b5c3d9; }
+.game-top { position: relative; display: flex; flex-direction: column; gap: inherit; }
 .bubbles { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 .bubble {
-  position: absolute; top: 18%; max-width: 70%; padding: 10px 16px; border-radius: 20px;
+  position: absolute; top: 58px; max-width: 48%; padding: 10px 16px; border-radius: 20px;
   background: #fff; color: var(--ink); font-weight: 700; font-size: 18px; box-shadow: 0 6px 16px #0003;
   animation: bubble 3s ease forwards;
 }
 .bubble.emoji { font-size: 48px; background: none; box-shadow: none; padding: 0; }
-.bubble.mine { right: 4%; }
-.bubble.theirs { left: 4%; }
+.bubble.mine { left: 6%; }
+.bubble.theirs { right: 6%; }
 @keyframes bubble { 0% { transform: scale(.2); opacity: 0; } 12% { transform: scale(1.15); opacity: 1; } 22% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-50px); opacity: 0; } }
 
 /* ---------- Result overlay ---------- */
@@ -991,4 +992,23 @@ body.in-game .screen { padding-top: calc(env(safe-area-inset-top) + 10px); paddi
 /* Very narrow phones (320px): just the coin logo, so the diamonds chip fits. */
 @media (max-width: 360px) {
   .topbar .logo-word { display: none; }
+}
+/* Phone game layout: players and turn at the top, board in the middle, emojis and
+   buttons at the bottom near your thumb. Everything shares the same side edges, and
+   nothing touches the board (its yellow edge and shadow stick out 4px and 12px). */
+.quick-emojis { display: flex; justify-content: space-between; gap: 6px; }
+.quick-emojis .emoji { flex: 1; height: 44px; font-size: 22px; padding: 0; min-width: 0; }
+@media (max-width: 899px) {
+  body.in-game .screen { padding-left: 12px; padding-right: 12px; }
+  body.in-game .game { gap: 10px; justify-content: flex-start; }
+  body.in-game .players { padding: 0 4px 0 0; }
+  body.in-game .board-area { margin: auto 0; padding: 4px 4px 16px; }
+  body.in-game .board-wrap { --cell: min(calc((100vw - 48px) / var(--cols, 9)), 70px); }
+  body.in-game .board { padding: 4px; }
+  body.in-game .game-actions .btn { padding-top: 8px; padding-bottom: 8px; }
+}
+@media (min-width: 900px) {
+  .quick-emojis { justify-content: flex-start; }
+  .quick-emojis .emoji { flex: none; width: 48px; }
+  .game .board-area { padding-bottom: 14px; }
 }
