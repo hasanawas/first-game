@@ -3,7 +3,9 @@
 // It opens when the game starts or after signing in, unless the player ticked
 // "Don't show this again". It can always be opened from the home screen.
 import { h } from './dom';
-import { play } from '../audio';
+import { speak, stopVoice, voiceOn, setVoiceOn, canSpeak } from './voice';
+import { play, unlockAudio, setMusicQuiet } from '../audio';
+import { isNativeApp } from '../platform';
 import { Mascot } from './mascot';
 
 const HIDE_KEY = 'coinclash.hideGuide';
@@ -150,7 +152,8 @@ class Demo {
 interface Scene {
   title: string;
   text: string;
-  buddy: string; // what Clinky says
+  buddy: string; // what Clinky says in the bubble
+  voice: string; // what Clinky says out loud (the voice-over)
   ms: number;
   run: (d: Demo) => void;
 }
@@ -160,6 +163,7 @@ const SCENES: Scene[] = [
     title: 'Two players',
     text: 'You play the red coins. Your friend plays the yellow coins.',
     buddy: "Hi! I'm Clinky. Let me show you! 👋",
+    voice: "Hi! I'm Clinky, and I'll show you how to play Coin Clash. There are two players. You play the red coins, and your friend plays the yellow coins.",
     ms: 6000,
     run: (d) => {
       d.at(600, () => {
@@ -176,6 +180,7 @@ const SCENES: Scene[] = [
     title: 'Tap a column',
     text: 'Tap any column. Your coin falls down to the lowest empty hole.',
     buddy: 'Tap, and down it goes! ⬇',
+    voice: 'To play, just tap any column. Your coin drops all the way down to the lowest empty hole. Tap the same column again, and the next coin lands on top.',
     ms: 6500,
     run: (d) => {
       d.at(500, () => {
@@ -202,6 +207,7 @@ const SCENES: Scene[] = [
     title: 'Take turns',
     text: 'You drop one coin, then your friend drops one. Back and forth!',
     buddy: 'One for you, one for them.',
+    voice: 'Players take turns. You drop one coin, then your friend drops one. Back and forth, back and forth!',
     ms: 6500,
     run: (d) => {
       const steps: [number, 1 | 2][] = [[3, 1], [4, 2], [2, 1], [3, 2], [5, 1]];
@@ -217,6 +223,7 @@ const SCENES: Scene[] = [
     title: 'Make a line to win',
     text: 'Get 4 coins in a line: across ➡, up ⬆ or on a slant ↗. Then you win!',
     buddy: 'Four in a line wins! 🎉',
+    voice: 'To win, get four of your coins in a line. It can go across, straight up, or on a slant. Like this. And this. And this!',
     ms: 10500,
     run: (d) => {
       // Across
@@ -256,6 +263,7 @@ const SCENES: Scene[] = [
     title: 'Block your friend',
     text: 'Watch the yellow coins. If your friend has 3 in a line, drop your coin in the way!',
     buddy: 'Uh-oh, 3 yellow! Block it! 🛡️',
+    voice: "Keep an eye on your friend's coins. If they get three in a line, drop your coin in the way to block them!",
     ms: 7500,
     run: (d) => {
       [[1, 2], [6, 1], [2, 2], [6, 1], [3, 2]].forEach(([c, p], i) => d.at(300 + i * 450, () => d.drop(c, p as 1 | 2)));
@@ -274,6 +282,7 @@ const SCENES: Scene[] = [
     title: 'Pick your game',
     text: '4 in a row has no timer. 5 in a row gives 30 seconds a move. 6 in a row gives 20 seconds. Win games to earn 💎 diamonds!',
     buddy: 'Start with 4. Easy peasy!',
+    voice: 'You can pick your game. Four in a row has no timer. Five in a row gives you thirty seconds a move, and six in a row gives you twenty. Win games to earn diamonds!',
     ms: 7000,
     run: (d) => {
       d.el.classList.add('modes');
@@ -303,6 +312,8 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
     let paused = false;
     let raf = 0;
     let trying = false;
+    let speaking = false; // the voice-over is still talking
+    let scene = 0; // counts scene starts, so an old line finishing doesn't affect a new scene
     const demo = new Demo();
     const buddy = new Mascot('tiny', 'wave');
     const title = h('h3', {});
@@ -316,6 +327,10 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
     const next = h('button', { class: 'btn primary big', onclick: () => onNext() }, 'Next ▶');
     const stepNo = h('span', { class: 'step-no' });
     const controls = h('div', { class: 'guide-bar' }, playBtn, h('span', { class: 'track' }, bar), time);
+    const voiceBtn = h('button', { class: 'guide-voice', 'aria-label': 'Voice on or off', onclick: () => toggleVoice() }, voiceOn() ? '🔊' : '🔇');
+    // Browsers only allow sound after the first tap, so at start-up the video waits for one.
+    const needTap = !isNativeApp && !(navigator as any).userActivation?.hasBeenActive;
+    const startCover = h('button', { class: 'guide-start', onclick: () => begin() }, h('span', { class: 'guide-start-play' }, '▶'), h('b', {}, 'Watch how to play'), h('small', {}, '🔊 Turn your sound on'));
 
     const wrap = h(
       'div',
@@ -323,8 +338,8 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
       h(
         'div',
         { class: 'guide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'How to play' },
-        h('div', { class: 'guide-head' }, h('h2', {}, 'How to play'), h('button', { class: 'guide-x', 'aria-label': 'Close', onclick: () => close() }, '✕')),
-        h('div', { class: 'guide-screen' }, h('div', { class: 'guide-buddy' }, buddy.el), demo.el, controls),
+        h('div', { class: 'guide-head' }, h('h2', {}, 'How to play'), canSpeak() ? voiceBtn : null, h('button', { class: 'guide-x', 'aria-label': 'Close', onclick: () => close() }, '✕')),
+        h('div', { class: 'guide-screen' }, h('div', { class: 'guide-buddy' }, buddy.el), demo.el, controls, needTap ? startCover : null),
         h('div', { class: 'guide-text' }, stepNo, title, text),
         dots,
         opts.startup ? h('label', { class: 'guide-check' }, hide, h('span', { class: 'tick' }), "Don't show this again") : null,
@@ -339,7 +354,7 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
       [...dots.children].forEach((d, k) => d.classList.toggle('on', k === n));
     }
 
-    function go(n: number) {
+    function go(n: number, silent = false) {
       trying = false;
       controls.hidden = false;
       i = Math.max(0, Math.min(SCENES.length - 1, n));
@@ -359,6 +374,31 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
       paused = false;
       playBtn.textContent = '❚❚';
       s.run(demo);
+      if (!silent) say(s.voice);
+    }
+
+    /** Clinky says a line out loud; the video waits for the line to finish before moving on. */
+    function say(line: string) {
+      startCover.remove(); // playing (or Next was tapped), so the Play button goes
+      unlockAudio();
+      const mine = ++scene;
+      speaking = true;
+      speak(line).then(() => {
+        if (mine === scene) speaking = false;
+      });
+    }
+
+    function toggleVoice() {
+      setVoiceOn(!voiceOn());
+      voiceBtn.textContent = voiceOn() ? '🔊' : '🔇';
+      if (!voiceOn()) speaking = false;
+      else if (!paused && !trying) say(SCENES[i].voice);
+    }
+
+    function begin() {
+      unlockAudio();
+      startCover.remove();
+      go(0);
     }
 
     function onNext() {
@@ -385,6 +425,7 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
     function setTask(t: string, p: string, says: string) {
       title.textContent = t;
       text.textContent = p;
+      say(p);
       buddy.set('happy');
       buddy.say(says, 0);
     }
@@ -429,6 +470,7 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
           demo.say('🎉 You win!', 'ok');
           play('win');
           buddy.react('cheer', "You did it! You're ready! 🎉");
+          say("You did it! You're ready to play. Have fun!");
           title.textContent = "You're ready!";
           text.textContent = 'Now pick a game on the home screen and have fun.';
           next.textContent = "Let's play! 🎉";
@@ -439,6 +481,10 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
     function togglePause() {
       paused = !paused;
       playBtn.textContent = paused ? '▶' : '❚❚';
+      if (paused) {
+        stopVoice();
+        speaking = false;
+      }
       if (!paused) go(i); // replay this scene
     }
 
@@ -451,7 +497,7 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
         const sec = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
         time.textContent = `${sec(done)} / ${sec(total)}`;
         // Moves on by itself like a video, and stops at the last scene.
-        if (inScene >= s.ms && i < SCENES.length - 1) go(i + 1);
+        if (inScene >= s.ms && !speaking && i < SCENES.length - 1) go(i + 1);
       }
       raf = requestAnimationFrame(tick);
     }
@@ -470,6 +516,8 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
 
     function close() {
       if (opts.startup) setHidden(hide.checked);
+      stopVoice();
+      setMusicQuiet(false);
       cancelAnimationFrame(raf);
       demo.clear();
       sizeWatch.disconnect();
@@ -478,10 +526,17 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
       resolve();
     }
 
+    setMusicQuiet(true); // keep the music soft so Clinky can be heard
     document.body.append(wrap);
     fitCard();
     sizeWatch.observe(card.querySelector('.guide-screen')!);
-    go(0);
+    if (needTap) {
+      // Show the first scene still, behind the big Play button.
+      go(0, true);
+      demo.clear();
+      paused = true;
+      playBtn.textContent = '▶';
+    } else go(0);
     raf = requestAnimationFrame(tick);
   });
 }

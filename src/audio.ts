@@ -218,6 +218,17 @@ export function setMusic(on: boolean) {
   musicListeners.forEach((cb) => cb(on));
 }
 
+let quiet = false;
+/** Turn the music right down (e.g. while Clinky is talking in the How to play video), or back up. */
+export function setMusicQuiet(on: boolean) {
+  quiet = on;
+  const c = ctx;
+  if (!c || !musicGain || musicTimer === undefined) return;
+  musicGain.gain.cancelScheduledValues(c.currentTime);
+  musicGain.gain.setValueAtTime(musicGain.gain.value, c.currentTime);
+  musicGain.gain.linearRampToValueAtTime(on ? MUSIC_VOL * 0.12 : MUSIC_VOL, c.currentTime + 0.5);
+}
+
 export function startMusic() {
   if (inGame()) return;
   const c = ac();
@@ -225,7 +236,7 @@ export function startMusic() {
   // Fade in gently instead of starting loud.
   musicGain.gain.cancelScheduledValues(c.currentTime);
   musicGain.gain.setValueAtTime(0.0001, c.currentTime);
-  musicGain.gain.linearRampToValueAtTime(MUSIC_VOL, c.currentTime + 1.2);
+  musicGain.gain.linearRampToValueAtTime(quiet ? MUSIC_VOL * 0.12 : MUSIC_VOL, c.currentTime + 1.2);
   let next = c.currentTime + 0.1;
   let step = 0;
   const schedule = () => {

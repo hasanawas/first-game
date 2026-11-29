@@ -1058,3 +1058,21 @@ body.in-game .screen { padding-top: calc(env(safe-area-inset-top) + 10px); paddi
 
 /* Super Hard robot button: dark wood brown. */
 .big-btn.red { --c: #4a2a1c; --cd: #2b1810; color: var(--cream2); }
+
+/* How to play: voice on/off, and the big Play button at start-up (sound needs a first tap). */
+.guide-head h2 { flex: 1; }
+.guide-voice { border: 0; background: none; font-size: 22px; padding: 4px 8px; }
+.guide-screen { position: relative; }
+.guide-start {
+  position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  border: 0; border-radius: 9px; background: #142a57d9; color: var(--cream2); font: inherit; cursor: pointer;
+}
+.guide-start b { font-family: var(--slab); font-weight: 400; font-size: 22px; letter-spacing: .4px; }
+.guide-start small { font-size: 14px; opacity: .85; }
+.guide-start-play {
+  display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; padding-left: 6px;
+  background: var(--red); border: 3px solid var(--mustard); box-shadow: 0 5px 0 var(--red-d); font-size: 32px;
+  animation: start-pulse 1.4s ease-in-out infinite;
+}
+@keyframes start-pulse { 50% { transform: scale(1.08); } }
+.guide-start:active .guide-start-play { transform: translateY(3px); box-shadow: 0 2px 0 var(--red-d); animation: none; }
