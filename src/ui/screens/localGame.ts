@@ -5,7 +5,7 @@ import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
 import { PlayerCards, Countdown } from '../players';
 import { showResult, setResultReward, closeResult } from '../celebrate';
-import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, setMode, MODES } from '../../game/board';
+import { Board, Player, emptyBoard, drop, winAt, isFull, other, setMode, MODES } from '../../game/board';
 import { Difficulty } from '../../game/ai';
 import { askComputer } from '../../game/aiClient';
 import { LEVEL_LABEL } from '../../game/bots';
@@ -58,11 +58,9 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
       if (s <= 5 && s > 0 && turn === human) play('tick');
     },
     () => {
-      // Time's up: play a random coin for the slow player.
+      // Time's up: the slow player loses, the other player wins.
       if (over || !alive) return;
-      const cols = validColumns(board);
-      toast('⏰ Time up! A coin was dropped for you.');
-      move(cols[Math.floor(Math.random() * cols.length)], true);
+      finish(other(turn), [], true);
     },
   );
 
@@ -151,13 +149,13 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
     next();
   }
 
-  async function finish(winner: 0 | Player, cells: number[]) {
+  async function finish(winner: 0 | Player, cells: number[], timedOut = false) {
     over = true;
     timer.stop();
     view.setEnabled(false);
     cards.setActive(null);
     hint.textContent = '';
-    if (winner !== 0) view.highlight(cells);
+    if (winner !== 0 && cells.length) view.highlight(cells);
     const youWon = vsComputer ? winner === human : winner !== 0;
     if (winner !== 0) {
       // "you" is the left card: you vs the computer, or Player 1 on a shared phone.
@@ -195,8 +193,8 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
         : vsComputer
           ? youWon
             ? { emoji: '🏆', title: 'You win!', text: me() ? 'Great playing!' : 'Sign in to collect 💎 diamonds.', win: true }
-            : { emoji: '😅', title: 'Oh no!', text: `${bot ? bot.name : 'The robot'} got ${gameMode} in a row.`, again: 'Try again' }
-          : { emoji: '🏆', title: `${winner === 1 ? 'Player 1' : 'Player 2'} wins!`, win: true },
+            : { emoji: timedOut ? '⏰' : '😅', title: timedOut ? 'Time up!' : 'Oh no!', text: timedOut ? `You ran out of time, so ${bot ? bot.name : 'the robot'} wins.` : `${bot ? bot.name : 'The robot'} got ${gameMode} in a row.`, again: 'Try again' }
+          : { emoji: '🏆', title: `${winner === 1 ? 'Player 1' : 'Player 2'} wins!`, text: timedOut ? `Player ${other(winner as Player)} ran out of time.` : undefined, win: true },
     );
     void earning;
     if (!alive) return;

@@ -12,7 +12,8 @@ import { settings } from '../../settings';
 import { askComputer } from '../../game/aiClient';
 import { resultFriend } from '../profile';
 import { botById, botNearLevel, faceFor, recordBotResult, botFriends, setBotFriend, Bot } from '../../game/bots';
-import { CHAT_EMOJIS, CHAT_PHRASES } from '../../game/chat';
+import { CHAT_EMOJIS } from '../../game/chat';
+import { chatButton } from '../chatButton';
 import { levelForXp } from '../../game/progress';
 import { boardLooks } from '../../game/coins';
 import { play, vibrate } from '../../audio';
@@ -52,10 +53,9 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       if (s <= 5 && s > 0 && turn === human) play('tick');
     },
     () => {
+      // Time's up: like a real match, running out of time loses.
       if (over || !alive || turn !== human) return;
-      const cols = validColumns(board);
-      toast('⏰ Time up! A coin was dropped for you.');
-      move(pick(cols), true);
+      finish(other(human), [], false, true);
     },
   );
 
@@ -66,9 +66,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       cardsSlot,
       h('div', { class: 'status-row' }, buddy.el, status),
       h('div', { class: 'board-area', style: { position: 'relative' } }, view.el, bubbles),
-      h('div', { class: 'emoji-row', 'aria-label': 'Send an emoji' }, ...CHAT_EMOJIS.map((e) => h('button', { class: 'emoji', onclick: () => say(e, 'emoji', true) }, e))),
-      h('div', { class: 'emoji-row', 'aria-label': 'Send a message' }, ...CHAT_PHRASES.map((t) => h('button', { class: 'phrase', onclick: () => say(t, 'text', true) }, t))),
-      h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: leave }, '🏳️ Leave')),
+      h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: leave }, '🏳️ Leave'), chatButton((b, k) => say(b, k, true))),
     ),
   );
 
@@ -233,7 +231,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     next();
   }
 
-  async function finish(winner: 0 | Player, cells: number[], left = false) {
+  async function finish(winner: 0 | Player, cells: number[], left = false, timedOut = false) {
     over = true;
     countdown.stop();
     view.setEnabled(false);
@@ -243,13 +241,14 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     status.textContent = winner === 0 ? "It's a draw!" : won ? 'You win! 🎉' : `${bot.name} wins`;
     let result: Awaited<ReturnType<typeof api.finishBotMatch>> | null = null;
     try {
-      if (matchId) result = await api.finishBotMatch(matchId, left ? null : moves, left);
+      // A time-out is settled like leaving: the computer player wins.
+      if (matchId) result = await api.finishBotMatch(matchId, left || timedOut ? null : moves, left || timedOut);
       api.refreshProfile();
     } catch (e) {
       toast(errorText(e));
     }
     matchId = null;
-    recordBotResult(bot.id, left ? true : winner === 0 ? null : winner !== human);
+    recordBotResult(bot.id, left || timedOut ? true : winner === 0 ? null : winner !== human);
     if (left || !alive) return;
     play(winner === 0 ? 'draw' : won ? 'win' : 'lose');
     vibrate(won ? [40, 60, 40, 60, 120] : 200);
@@ -278,7 +277,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
         ? { emoji: '🤝', title: 'Draw!', text: 'Your diamonds are returned.' }
         : won
           ? { emoji: '🏆', title: 'You win!', text: `You beat ${bot.name}!`, reward: `+${paid || prize} 💎`, win: true }
-          : { emoji: '😅', title: 'Good try!', text: `${bot.name} got ${gameMode} in a row.`, reward: `-${stake} 💎` }),
+          : { emoji: timedOut ? '⏰' : '😅', title: timedOut ? 'Time up!' : 'Good try!', text: timedOut ? `You ran out of time, so ${bot.name} wins.` : `${bot.name} got ${gameMode} in a row.`, reward: `-${stake} 💎` }),
     });
     if (!alive) return;
     if (res === 'again' && wantsRematch && !leaves) {

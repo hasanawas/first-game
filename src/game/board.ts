@@ -3,8 +3,8 @@
 //
 // There are three game modes, named after how many coins in a row you need:
 //   4 in a row: 7 x 6 board, no timer
-//   5 in a row: 9 x 7 board, 30 seconds per move
-//   6 in a row: 10 x 8 board, 20 seconds per move
+//   5 in a row: 10 x 8 board, 30 seconds per move
+//   6 in a row: 13 x 10 board, 20 seconds per move
 // The board is stored in a flat array (cols x rows cells). The mode can always be
 // worked out from the board's size, which the server does as well.
 // index = row * COLS + col, where row 0 is the BOTTOM row.
@@ -20,8 +20,8 @@ export interface ModeInfo {
 }
 export const MODES: Record<Mode, ModeInfo> = {
   4: { mode: 4, cols: 7, rows: 6, seconds: 0, name: 'Classic' },
-  5: { mode: 5, cols: 9, rows: 7, seconds: 30, name: 'Challenge' },
-  6: { mode: 6, cols: 10, rows: 8, seconds: 20, name: 'Master' },
+  5: { mode: 5, cols: 10, rows: 8, seconds: 30, name: 'Challenge' },
+  6: { mode: 6, cols: 13, rows: 10, seconds: 20, name: 'Master' },
 };
 export const isMode = (m: unknown): m is Mode => m === 4 || m === 5 || m === 6;
 

@@ -4,6 +4,7 @@ export type Cleanup = (() => void) | void;
 export type Screen = (root: HTMLElement, params: string[]) => Cleanup;
 
 const routes: Record<string, Screen> = {};
+export const GAME_PAGES = ['play', 'match', 'game'];
 let cleanup: Cleanup;
 
 export function route(name: string, screen: Screen) {
@@ -31,6 +32,8 @@ export function render() {
   const root = document.getElementById('screen')!;
   if (cleanup) cleanup();
   leaveGuard = null;
+  // In a game only the game shows: no top bar or bottom bar, so the board gets the whole screen.
+  document.body.classList.toggle('in-game', GAME_PAGES.includes(name));
   root.innerHTML = '';
   root.scrollTop = 0;
   cleanup = (routes[name] ?? routes[''])(root, params.map(decodeURIComponent));
