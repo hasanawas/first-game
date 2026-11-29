@@ -15,10 +15,12 @@
       #splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden;
         background: repeating-conic-gradient(from 0deg at 50% 46%, #1f3c78 0 9deg, #24458a 9deg 18deg); transition: opacity .45s, visibility .45s; }
       #splash.out { opacity: 0; visibility: hidden; }
+      #splash .sp { transition: transform .45s cubic-bezier(.4, 0, .2, 1); }
+      #splash.out .sp { transform: scale(1.08); }
       #splash .sp { display: flex; flex-direction: column; align-items: center; }
       #splash .sp-coin { width: 120px; height: 120px; border-radius: 50%; position: relative;
         background: radial-gradient(circle at 36% 30%, #fff4b0, #ffcc1a 45%, #e08e00); box-shadow: 0 8px 0 #a86400, 0 18px 26px #0006;
-        animation: sp-roll 1.1s cubic-bezier(.25, .8, .35, 1) both, sp-hop .5s 1.1s cubic-bezier(.3, 1.6, .5, 1) both; }
+        animation: sp-roll .85s cubic-bezier(.25, .8, .35, 1) both, sp-hop .45s .85s cubic-bezier(.3, 1.6, .5, 1) both; }
       #splash .sp-coin::before { content: ''; position: absolute; inset: 13px; border-radius: 50%; border: 5px solid #fff3a6aa; }
       #splash .sp-coin::after { content: '★'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 58px; color: #fff; text-shadow: 0 3px 0 #c97a00; }
       @keyframes sp-roll { from { transform: translateX(-75vw) rotate(-900deg); } to { transform: none; } }
@@ -26,28 +28,20 @@
       #splash .sp-name { margin-top: 22px; font: 64px/0.95 'Alfa Slab One', Georgia, serif; color: #fbf4e4; text-align: center; letter-spacing: 1px;
         text-shadow: 3px 3px 0 #b8312b, 6px 6px 0 #142a57; }
       #splash .sp-name span { display: block; }
-      #splash .sp-name .a { animation: sp-drop .55s 1.15s cubic-bezier(.3, 1.6, .5, 1) both; }
-      #splash .sp-name .b { color: #e8b124; animation: sp-rise .55s 1.4s cubic-bezier(.3, 1.6, .5, 1) both; }
+      #splash .sp-name .a { animation: sp-drop .5s .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+      #splash .sp-name .b { color: #e8b124; animation: sp-rise .5s .85s cubic-bezier(.3, 1.6, .5, 1) both; }
       @keyframes sp-drop { from { opacity: 0; transform: translateY(-60px) scale(.6); } }
       @keyframes sp-rise { from { opacity: 0; transform: translateY(60px) scale(.6); } }
-      #splash .sp-bar { margin-top: 30px; width: 180px; height: 12px; border-radius: 8px; background: #142a57; border: 2px solid #e8b124; overflow: hidden; animation: sp-fade .3s 1.6s both; }
+      #splash .sp-bar { margin-top: 30px; width: 180px; height: 12px; border-radius: 8px; background: #142a57; border: 2px solid #e8b124; overflow: hidden; animation: sp-fade .25s 1s both; }
       /* The bar grows with transform (smooth on phones), and its stripes keep moving even while it waits. */
       #splash .sp-bar i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left center; will-change: transform;
         background: repeating-linear-gradient(-45deg, #b8312b 0 8px, #e8b124 8px 16px); background-size: 200% 100%;
-        animation: sp-load 2.3s 1.6s both, sp-stripes .6s linear infinite; }
+        animation: sp-load 1.1s 1.05s cubic-bezier(.4, 0, .2, 1) both, sp-stripes .6s linear infinite; }
       @keyframes sp-stripes { to { background-position: -22.6px 0; } }
-      #splash .sp-tip { margin-top: 10px; font: 600 15px system-ui, sans-serif; color: #fbf4e4cc; animation: sp-fade .3s 1.7s both; }
+      #splash .sp-tip { margin-top: 10px; font: 600 15px system-ui, sans-serif; color: #fbf4e4cc; animation: sp-fade .25s 1.1s both; }
       @keyframes sp-fade { from { opacity: 0; } }
-      /* Fills in steps like a real load: it glides, eases into a short rest, then carries on. */
-      @keyframes sp-load {
-        0% { transform: scaleX(0); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
-        24% { transform: scaleX(.3); animation-timing-function: linear; }
-        34% { transform: scaleX(.33); animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
-        58% { transform: scaleX(.64); animation-timing-function: linear; }
-        68% { transform: scaleX(.67); animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
-        96% { transform: scaleX(1); }
-        100% { transform: scaleX(1); }
-      }
+      /* One smooth, quick fill, like a finished game's loader. */
+      @keyframes sp-load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
       @media (prefers-reduced-motion: reduce) { #splash * { animation-duration: .01s !important; animation-delay: 0s !important; } }
     </style>
   </head>

@@ -61,8 +61,8 @@ const splashDone = new Promise<void>((resolve) => {
   };
   // A tap skips it.
   el.addEventListener('pointerdown', hide, { once: true });
-  window.addEventListener('load', () => setTimeout(hide, Math.max(0, 4000 - performance.now())), { once: true });
-  setTimeout(hide, 6500); // never stay longer than this
+  window.addEventListener('load', () => setTimeout(hide, Math.max(0, 2400 - performance.now())), { once: true });
+  setTimeout(hide, 5000); // never stay longer than this
 });
 
 (async () => {
@@ -76,7 +76,7 @@ const splashDone = new Promise<void>((resolve) => {
   watchLevelUps();
   coinConfig().then(applyCoinConfig).catch(() => {});
   syncLobby();
-  // Let the start-up animation finish (about 4 seconds). The How to play guide comes
+  // Let the start-up animation finish (about 2.4 seconds). The How to play guide comes
   // straight after the logo, before the home screen; the daily reward after that.
   await splashDone;
   await maybeShowGuide();

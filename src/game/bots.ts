@@ -228,3 +228,53 @@ export const askBotFriend = (bot: Bot) => setBotFriend(bot.id, `out:${Date.now()
 
 export const LEVEL_LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', super: 'Super Hard' };
 export const LEVEL_STARS: Record<Difficulty, string> = { easy: '⭐', medium: '⭐⭐', hard: '⭐⭐⭐', super: '⭐⭐⭐⭐' };
+
+// ---------------------------------------------------------------------
+// Leaderboards: points the computer players have scored (win = 3, draw = 1),
+// worked out the same way on every phone. Each day is different, so the order
+// shuffles from day to day, and today's points grow as the day goes on.
+// ---------------------------------------------------------------------
+export type Period = 'day' | 'week' | 'month' | 'all';
+
+function dayPoints(s: Seed, day: number, upTo = 1): number {
+  const r = rng(hash(s.name) ^ Math.imul(day + 1, 2654435761));
+  // Some days they don't play at all; some days they play a lot.
+  if (r() < 0.25) return 0;
+  const games = Math.round(s.perDay * 0.6 * (0.3 + r() * 1.6) * upTo);
+  let pts = 0;
+  for (let g = 0; g < games; g++) {
+    const x = r();
+    if (x < s.rate) pts += 3;
+    else if (x < s.rate + 0.06) pts += 1;
+  }
+  return pts;
+}
+
+/** Each computer player's points for the period (only the ones with points). */
+export function botLeaders(period: Period, now = Date.now()): { name: string; level: number; points: number }[] {
+  const today = Math.floor(now / DAY);
+  // How much of today (UTC) has gone; people play more early on, so it grows quickly at first.
+  const frac = Math.sqrt((now - today * DAY) / DAY);
+  const d = new Date(now);
+  const weekStart = today - ((d.getUTCDay() + 6) % 7); // Monday, like the server
+  const monthStart = Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY);
+  const out: { name: string; level: number; points: number }[] = [];
+  for (const s of SEEDS) {
+    const bot = build(s, now);
+    let points: number;
+    if (period === 'all') {
+      const launchDay = Math.floor(LAUNCH / DAY);
+      // Wins from before launch, plus every day since.
+      points = build(s, LAUNCH).wins * 3;
+      for (let day = launchDay; day < today; day++) points += dayPoints(s, day);
+      points += dayPoints(s, today, frac);
+    } else {
+      const from = period === 'day' ? today : period === 'week' ? weekStart : monthStart;
+      points = 0;
+      for (let day = from; day < today; day++) points += dayPoints(s, day);
+      points += dayPoints(s, today, frac);
+    }
+    if (points > 0) out.push({ name: s.name, level: bot.lvl, points });
+  }
+  return out;
+}

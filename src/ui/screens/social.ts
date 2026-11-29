@@ -6,45 +6,48 @@ import { needOnline } from './online';
 import { backBtn } from './home';
 import { inviteToLobby } from '../lobby';
 import { levelForXp, xpForLevel } from '../../game/progress';
-import { allBots, botFriends, botsOnlineNow, setBotFriend, askBotFriend, searchBots, faceFor, Bot } from '../../game/bots';
+import { allBots, botLeaders, botFriends, botsOnlineNow, setBotFriend, askBotFriend, searchBots, faceFor, Bot } from '../../game/bots';
 import { showProfile } from '../profile';
 import { playBot } from '../botInvites';
 
 export function leadersScreen(root: HTMLElement) {
   if (!api.online) return void needOnline(root);
-  let period: 'week' | 'month' | 'all' = 'week';
+  let period: api.Period = 'day';
   const table = h('div', { class: 'list' });
   const tabs = h('div', { class: 'tabs', role: 'tablist' });
-  const labels = { week: 'This week', month: 'This month', all: 'All time' } as const;
+  const labels = { day: 'Today', week: 'Week', month: 'Month', all: 'All' } as const;
 
   const draw = async () => {
     tabs.innerHTML = '';
-    for (const p of ['week', 'month', 'all'] as const) {
+    for (const p of ['day', 'week', 'month', 'all'] as const) {
       tabs.append(h('button', { class: `tab ${p === period ? 'on' : ''}`, role: 'tab', onclick: () => ((period = p), draw()) }, labels[p]));
     }
     table.innerHTML = '';
     table.append(h('div', { class: 'spinner' }));
-    try {
-      const rows = await api.leaderboard(period);
-      table.innerHTML = '';
-      if (!rows.length) table.append(h('div', { class: 'note' }, 'No games yet. Be the first! 🚀'));
-      const mine = api.me()?.username;
-      for (const r of rows) {
-        const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : `#${r.rank}`;
-        table.append(
-          h(
-            'div',
-            { class: `row ${r.username === mine ? 'me' : ''}` },
-            h('span', { class: 'rank' }, medal),
-            h('span', { class: 'name' }, r.username, h('small', {}, ` Lv ${r.level}`)),
-            h('span', { class: 'pts' }, `${r.points} pts`),
-          ),
-        );
-      }
-    } catch (e) {
-      table.innerHTML = '';
-      table.append(h('p', {}, errorText(e)));
-    }
+    const shown = period;
+    // Real players from the server, together with everyone else who played.
+    const real = await api.leaderboard(period).catch(() => [] as api.LeaderRow[]);
+    if (shown !== period) return; // another tab was picked meanwhile
+    const taken = new Set(real.map((r) => r.username.toLowerCase()));
+    const rows = [...real.map((r) => ({ name: r.username, level: r.level, points: Number(r.points) })), ...botLeaders(period).filter((b) => !taken.has(b.name.toLowerCase()))]
+      .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+      .slice(0, 50);
+    table.innerHTML = '';
+    if (!rows.length) table.append(h('div', { class: 'note' }, 'No games yet. Be the first! 🚀'));
+    const mine = api.me()?.username;
+    rows.forEach((r, k) => {
+      const rank = k + 1;
+      const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+      table.append(
+        h(
+          'div',
+          { class: `row ${r.name === mine ? 'me' : ''}` },
+          h('span', { class: 'rank' }, medal),
+          h('span', { class: 'name' }, r.name, h('small', {}, ` Lv ${r.level}`)),
+          h('span', { class: 'pts' }, `${r.points} pts`),
+        ),
+      );
+    });
   };
 
   root.append(
