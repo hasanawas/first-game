@@ -122,6 +122,8 @@ export function settingsScreen(root: HTMLElement) {
         : api.online && bigBtn('🔑', 'Sign in', 'or make a new account', 'green', () => go('/login')),
       backBtn('/'),
       h('p', { class: 'small center' }, 'Coin Clash v0.2'),
+      // The voice recordings' licence (CC BY 4.0) asks for this credit.
+      h('p', { class: 'small center credits' }, "Clinky's voice: made with Piper, from the LibriTTS dataset (CC BY 4.0)."),
     ),
   );
 }
