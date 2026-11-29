@@ -9,6 +9,8 @@ import { play } from '../../audio';
 import { bigBtn, backBtn, modeSwitch } from './home';
 import { botNearLevel } from '../../game/bots';
 import { levelForXp } from '../../game/progress';
+import { modeTag } from '../players';
+import { MODES, isMode, modeOfBoard } from '../../game/board';
 
 /** Shows a message and returns false if the player can't use online features yet. */
 export function needOnline(root: HTMLElement, back = '/'): boolean {
@@ -88,7 +90,7 @@ export function onlineScreen(root: HTMLElement, params: string[] = []) {
       status.querySelector('span')!.textContent = `Player found: ${b.name}! 🎉`;
       await new Promise((r) => setTimeout(r, 1300));
       if (!alive) return;
-      return go(`/match/${b.id}`);
+      return go(`/match/${b.id}/${settings.mode}`);
     }
     timer = window.setTimeout(poll, 2000);
   }
@@ -171,7 +173,7 @@ export function roomScreen(root: HTMLElement, params: string[]) {
         h(
           'div',
           { class: 'row' },
-          h('span', {}, `${g.from} challenged you`),
+          h('span', {}, `${g.from} challenged you`, h('small', {}, ` · ${g.mode ?? modeOfBoard(g.board)} in a row`)),
           h('button', { class: 'btn small primary', onclick: () => join(g.code!) }, 'Accept'),
           h('button', { class: 'btn small', onclick: () => api.cancelRoom(g.id).then(() => go('/room')) }, 'Decline'),
         ),
@@ -196,9 +198,11 @@ export function roomScreen(root: HTMLElement, params: string[]) {
       if (!g || g.status === 'cancelled' || g.status === 'finished') return go('/room');
       if (g.status === 'active') return go(`/game/${g.id}`);
       const link = `${shareBase()}#/join/${g.code}`;
+      const gameMode = isMode(g.mode) ? g.mode : modeOfBoard(g.board);
       box.innerHTML = '';
       box.append(
         h('h1', {}, 'Waiting for your friend…'),
+        modeTag(gameMode, MODES[gameMode].seconds),
         h('p', { class: 'note' }, g.invitee ? 'Your friend got an invite. Or share this code:' : 'Show this to your friend:'),
         h('div', { class: 'room-code' }, g.code ?? ''),
         qrFor(link),
