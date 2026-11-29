@@ -52,7 +52,7 @@ export function loginScreen(root: HTMLElement) {
             sessionStorage.removeItem('afterLogin');
             location.hash = back || '#/';
             checkDailyReward();
-            if (!guideHidden()) showGuide();
+            if (!guideHidden()) showGuide({ startup: true });
           } catch (err) {
             toast(errorText(err));
           } finally {

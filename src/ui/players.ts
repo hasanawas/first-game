@@ -18,15 +18,14 @@ export class PlayerCards {
 
   constructor(left: PlayerInfo & { coin: Player }, right: PlayerInfo & { coin: Player }, middle = 'VS') {
     const make = (p: PlayerInfo & { coin: Player }) => {
-      const sub = h('span', { class: 'pscore' }, p.sub ?? '');
+      const sub = h('span', { class: 'pscore', hidden: !p.sub }, p.sub ?? '');
       const secs = h('span', { class: 'secs', hidden: true });
       const card = h(
         'div',
         { class: 'pcard' },
         secs,
         h('div', { class: 'face' }, p.face, h('span', { class: `mini coin-face d-${p.look ?? (p.coin === 1 ? 'red' : 'yellow')}` })),
-        h('span', { class: 'pname' }, p.name),
-        sub,
+        h('div', { class: 'pinfo' }, h('span', { class: 'pname' }, p.name), sub),
       );
       return { card, sub, secs };
     };
@@ -48,6 +47,7 @@ export class PlayerCards {
 
   setSub(p: Player, text: string) {
     this.subs[p].textContent = text;
+    this.subs[p].hidden = !text;
   }
 
   setMiddle(text: string, small?: string) {
@@ -106,4 +106,14 @@ export class Countdown {
   get running() {
     return this.timer !== undefined;
   }
+}
+
+/** A clear label at the top of every game: which game type it is and the time for each move. */
+export function modeTag(mode: number, seconds: number): HTMLElement {
+  return h(
+    'div',
+    { class: 'mode-tag' },
+    h('span', { class: 'mode-name' }, h('b', {}, String(mode)), ' in a row'),
+    h('span', { class: 'mode-time' }, seconds ? `⏱️ ${seconds}s a move` : 'No time limit'),
+  );
 }

@@ -276,7 +276,7 @@ input:focus { border-color: var(--purple); }
 }
 .coin.falling {
   z-index: 5; will-change: transform;
-  animation: fall var(--dur, .4s) cubic-bezier(.5, 0, 1, 1) both, land .45s cubic-bezier(.3, 1.8, .5, 1) var(--dur, .4s);
+  animation: fall var(--dur, .4s) cubic-bezier(.45, 0, .9, .55) both, land .45s cubic-bezier(.3, 1.8, .5, 1) var(--dur, .4s);
 }
 .coin.p1 { background: radial-gradient(circle at 34% 28%, var(--p1-light), var(--p1) 42%, var(--p1-dark)); }
 .coin.p2 { background: radial-gradient(circle at 34% 28%, var(--p2-light), var(--p2) 42%, var(--p2-dark)); }
@@ -981,7 +981,7 @@ body.in-game .screen { padding-top: calc(env(safe-area-inset-top) + 10px); paddi
   body.in-game .board { padding: 4px; border-radius: 16px; }
 }
 @media (max-width: 899px) {
-  /* Player cards on phones: face + name only, so the name has room. */
+  /* Player cards on phones: face, then the name with the level under it. */
   .players .pcard .pscore { display: none; }
   .players .pcard .pname { font-size: 15px; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   .players .pcard .secs { font-size: 12px; }
@@ -1012,3 +1012,41 @@ body.in-game .screen { padding-top: calc(env(safe-area-inset-top) + 10px); paddi
   .quick-emojis .emoji { flex: none; width: 48px; }
   .game .board-area { padding-bottom: 14px; }
 }
+
+/* Game type label at the top of every game, and the player's level under their name. */
+.cards-slot { display: flex; flex-direction: column; gap: 10px; }
+.mode-tag {
+  align-self: center; display: flex; align-items: stretch; border-radius: 10px; overflow: hidden;
+  border: 2px solid var(--navy); box-shadow: 0 3px 0 var(--navy-d); font-weight: 600; line-height: 1;
+}
+.mode-tag > span { display: flex; align-items: center; gap: 4px; padding: 5px 12px; }
+.mode-tag .mode-name { background: var(--navy); color: var(--cream2); font-family: var(--slab); font-weight: 400; font-size: 17px; letter-spacing: .4px; text-transform: uppercase; }
+.mode-tag .mode-name b { color: var(--mustard); font-size: 22px; font-weight: 400; }
+.mode-tag .mode-time { background: var(--cream2); color: var(--navy); font-size: 15px; }
+.pcard .pinfo { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; max-width: 100%; }
+.pcard .pscore {
+  background: var(--mustard); color: var(--navy); font-weight: 700; font-size: 13px; line-height: 1;
+  padding: 3px 8px; border-radius: 8px; white-space: nowrap;
+}
+.pcard .pscore[hidden] { display: none; }
+@media (max-width: 899px) {
+  .players .pcard .pinfo { flex: 1 1 auto; align-items: flex-start; }
+  .players .pcard .pinfo .pname { max-width: 100%; }
+  .players .pcard .pscore { display: inline-block; font-size: 12px; padding: 2px 7px; }
+  .players .pcard .pscore[hidden] { display: none; }
+  body.in-game .cards-slot { gap: 8px; }
+  .mode-tag .mode-name { font-size: 15px; }
+  .mode-tag .mode-name b { font-size: 19px; }
+  .mode-tag .mode-time { font-size: 13px; }
+}
+
+/* "See board" on the result card: hide the card and let players look at the finished board. */
+.peek-back { display: none; }
+.result-wrap.peek { background: transparent; backdrop-filter: none; pointer-events: none; }
+.result-wrap.peek .result { display: none; }
+.result-wrap.peek .peek-back { display: inline-flex; pointer-events: auto; position: fixed; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 2; }
+.result .actions { grid-template-columns: 1fr 1fr; }
+.result .actions .big-btn { grid-column: 1 / -1; }
+
+/* The guide at start-up covers the home screen completely, so it comes before it. */
+.guide-wrap.startup { background: var(--cream); animation: none; }

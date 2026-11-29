@@ -9,11 +9,14 @@ export interface Settings {
 }
 
 const KEY = 'coinclash.settings';
-const defaults: Settings = { sound: true, music: true, vibration: true, robotTimer: false, mode: 5 };
+const defaults: Settings = { sound: true, music: true, vibration: true, robotTimer: true, mode: 5 };
 
 function load(): Settings {
   try {
-    const s = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // The robot timer used to be off by default; turn it on once for everyone (it can still be switched off).
+    if (!saved.timerOnV2) Object.assign(saved, { robotTimer: true, timerOnV2: true });
+    const s = { ...defaults, ...saved };
     if (![4, 5, 6].includes(s.mode)) s.mode = 5;
     return s;
   } catch {

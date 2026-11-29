@@ -27,16 +27,16 @@ function setHidden(on: boolean) {
   }
 }
 
-/** Show the guide once per visit (unless the player turned it off). */
-export function maybeShowGuide() {
-  if (guideHidden()) return;
+/** Show the guide once per visit (unless the player turned it off), right after the start-up logo. */
+export function maybeShowGuide(): Promise<void> {
+  if (guideHidden()) return Promise.resolve();
   try {
-    if (sessionStorage.getItem('coinclash.guideSeen')) return;
+    if (sessionStorage.getItem('coinclash.guideSeen')) return Promise.resolve();
     sessionStorage.setItem('coinclash.guideSeen', '1');
   } catch {
     /* ignore */
   }
-  showGuide();
+  return showGuide({ startup: true });
 }
 
 /** A tiny board that plays out little stories, and can be tapped in "try it". */
@@ -290,7 +290,12 @@ const SCENES: Scene[] = [
   },
 ];
 
-export function showGuide(): Promise<void> {
+/**
+ * startup: shown by itself when the game starts (or after signing in), on a plain background
+ * before the home screen, with the "Don't show this again" tick. From the How to play
+ * button it shows without the tick.
+ */
+export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
   document.querySelector('.guide-wrap')?.remove();
   return new Promise((resolve) => {
     let i = 0;
@@ -314,7 +319,7 @@ export function showGuide(): Promise<void> {
 
     const wrap = h(
       'div',
-      { class: 'guide-wrap' },
+      { class: `guide-wrap${opts.startup ? ' startup' : ''}` },
       h(
         'div',
         { class: 'guide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'How to play' },
@@ -322,7 +327,7 @@ export function showGuide(): Promise<void> {
         h('div', { class: 'guide-screen' }, h('div', { class: 'guide-buddy' }, buddy.el), demo.el, controls),
         h('div', { class: 'guide-text' }, stepNo, title, text),
         dots,
-        h('label', { class: 'guide-check' }, hide, h('span', { class: 'tick' }), "Don't show this again"),
+        opts.startup ? h('label', { class: 'guide-check' }, hide, h('span', { class: 'tick' }), "Don't show this again") : null,
         h('div', { class: 'guide-actions' }, back, next),
       ),
     );
@@ -464,7 +469,7 @@ export function showGuide(): Promise<void> {
     window.addEventListener('resize', fitCard);
 
     function close() {
-      setHidden(hide.checked);
+      if (opts.startup) setHidden(hide.checked);
       cancelAnimationFrame(raf);
       demo.clear();
       sizeWatch.disconnect();

@@ -76,10 +76,11 @@ const splashDone = new Promise<void>((resolve) => {
   watchLevelUps();
   coinConfig().then(applyCoinConfig).catch(() => {});
   syncLobby();
-  // Let the start-up animation finish (about 3 seconds), then show the home screen.
+  // Let the start-up animation finish (about 3 seconds). The How to play guide comes
+  // straight after the logo, before the home screen; the daily reward after that.
   await splashDone;
+  await maybeShowGuide();
   checkDailyReward();
-  maybeShowGuide();
 })();
 
 // Offline support: cache the app so practice mode works without internet.

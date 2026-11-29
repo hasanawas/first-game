@@ -3,8 +3,8 @@ import { h, toast, errorText } from '../dom';
 import { go } from '../router';
 import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
-import { PlayerCards, Countdown } from '../players';
-import { showResult, setResultReward, closeResult } from '../celebrate';
+import { PlayerCards, Countdown, modeTag } from '../players';
+import { showResult, BOARD_LOOK_MS, setResultReward, closeResult } from '../celebrate';
 import { Board, Player, emptyBoard, drop, winAt, isFull, other, setMode, MODES } from '../../game/board';
 import { Difficulty } from '../../game/ai';
 import { askComputer } from '../../game/aiClient';
@@ -51,7 +51,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
   const hint = h('div', { class: 'hint' });
   const view = new BoardView((col) => move(col));
   let cards: PlayerCards;
-  const cardsSlot = h('div');
+  const cardsSlot = h('div', { class: 'cards-slot' });
   const timer = new Countdown(
     (f, s) => {
       cards.setTimer(turn, f, s);
@@ -83,8 +83,8 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
     const looks = youCoin === 1 ? boardLooks(mine, 'classic') : boardLooks('classic', mine);
     view.setLooks(looks);
     cards = new PlayerCards({ ...you, coin: youCoin, look: looks[youCoin] }, { ...them, coin: other(youCoin), look: looks[other(youCoin)] });
-    cards.setMiddle(`${score.you} : ${score.them}`, `${gameMode} in a row`);
-    cardsSlot.replaceChildren(cards.el);
+    cards.setMiddle(`${score.you} : ${score.them}`);
+    cardsSlot.replaceChildren(modeTag(gameMode, useTimer ? MODES[gameMode].seconds : 0), cards.el);
   }
 
   function label(pl: Player) {
@@ -162,7 +162,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
       if (winner === human) score.you++;
       else score.them++;
     }
-    cards.setMiddle(`${score.you} : ${score.them}`, `${gameMode} in a row`);
+    cards.setMiddle(`${score.you} : ${score.them}`);
     drawStatus(winner === 0 ? "It's a draw!" : vsComputer ? (youWon ? 'You win! 🎉' : `${bot ? bot.name : 'Robot'} wins`) : `Player ${winner} wins! 🎉`);
     play(winner === 0 ? 'draw' : youWon ? 'win' : 'lose');
     vibrate(youWon ? [40, 60, 40, 60, 120] : 200);
@@ -185,7 +185,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
       })();
     }
 
-    await new Promise((r) => setTimeout(r, 900));
+    await new Promise((r) => setTimeout(r, BOARD_LOOK_MS));
     if (!alive) return;
     const res = await showResult(
       winner === 0

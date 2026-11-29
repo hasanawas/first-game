@@ -6,8 +6,8 @@ import { h, toast, errorText, modal } from '../dom';
 import { go, setLeaveGuard } from '../router';
 import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
-import { PlayerCards, Countdown } from '../players';
-import { showResult, closeResult } from '../celebrate';
+import { PlayerCards, Countdown, modeTag } from '../players';
+import { showResult, BOARD_LOOK_MS, closeResult } from '../celebrate';
 import * as api from '../../net/api';
 import { play, vibrate } from '../../audio';
 import { chatButton, emojiRow } from '../chatButton';
@@ -34,7 +34,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
   const view = new BoardView((col) => move(col));
   const status = h('div', { class: 'status' }, 'Getting ready…');
   const buddy = new Mascot('small').follow(status);
-  const cardsSlot = h('div');
+  const cardsSlot = h('div', { class: 'cards-slot' });
   const bubbles = h('div', { class: 'bubbles' });
   const leaveBtn = h('button', { class: 'btn ghost', onclick: leave }, '🏳️ Leave');
 
@@ -75,8 +75,8 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
       { face: faceFor(meP?.username ?? 'You'), name: meP?.username ?? 'You', sub: meP ? `Lv ${levelForXp(meP.xp)}` : '', coin: mine, look: looks[mine] },
       { face: faceFor(them?.username ?? 'Player'), name: them?.username ?? 'Player', sub: them ? `Lv ${levelForXp(them.xp)}` : '', coin: theirs, look: looks[theirs] },
     );
-    cards.setMiddle(`${game.stake * 2} 💎`, `${gameMode} in a row`);
-    cardsSlot.replaceChildren(cards.el);
+    cards.setMiddle(`${game.stake * 2} 💎`);
+    cardsSlot.replaceChildren(modeTag(gameMode, MODES[gameMode].seconds), cards.el);
   }
 
   function apply(g: api.Game) {
@@ -165,7 +165,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     play(draw ? 'draw' : won ? 'win' : 'lose');
     vibrate(won ? [40, 60, 40, 60, 120] : 200);
     api.refreshProfile();
-    await new Promise((r) => setTimeout(r, 900));
+    await new Promise((r) => setTimeout(r, BOARD_LOOK_MS));
     if (!alive) return;
     const themName = profiles[pidOf(mine === 1 ? 2 : 1) ?? '']?.username;
     const friend = await resultFriend(themName);

@@ -5,8 +5,8 @@ import { h, toast, errorText, modal } from '../dom';
 import { go, setLeaveGuard } from '../router';
 import { BoardView } from '../boardView';
 import { Mascot } from '../mascot';
-import { PlayerCards, Countdown } from '../players';
-import { showResult, closeResult } from '../celebrate';
+import { PlayerCards, Countdown, modeTag } from '../players';
+import { showResult, BOARD_LOOK_MS, closeResult } from '../celebrate';
 import { Board, Player, emptyBoard, drop, winAt, isFull, other, validColumns, dropRow, idx, setMode, MODES, ROWS } from '../../game/board';
 import { settings } from '../../settings';
 import { askComputer } from '../../game/aiClient';
@@ -43,7 +43,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
   const view = new BoardView((col) => move(col, false));
   const status = h('div', { class: 'status' }, 'Getting ready…');
   const buddy = new Mascot('small').follow(status);
-  const cardsSlot = h('div');
+  const cardsSlot = h('div', { class: 'cards-slot' });
   const bubbles = h('div', { class: 'bubbles' });
   let cards: PlayerCards;
 
@@ -118,8 +118,8 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
       { face: faceFor(me!.username), name: me!.username, sub: `Lv ${levelForXp(api.me()?.xp ?? me!.xp)}`, coin: human, look: looks[human] },
       { face: bot.face, name: bot.name, sub: `Lv ${bot.lvl}`, coin: other(human), look: looks[other(human)] },
     );
-    cards.setMiddle(`${stake * 2} 💎`, `${gameMode} in a row`);
-    cardsSlot.replaceChildren(cards.el);
+    cards.setMiddle(`${stake * 2} 💎`);
+    cardsSlot.replaceChildren(modeTag(gameMode, MODES[gameMode].seconds), cards.el);
     view.reset();
     maybeReact(0.7, ['Hello!', 'Good luck!', '👋', '😎']);
     next();
@@ -259,7 +259,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     const leaves = botLost && Math.random() < bot.sore;
     const wantsRematch = !leaves && Math.random() < 0.55 + bot.chatty * 0.3;
     if (wantsRematch) setTimeout(() => say('Play again?', 'text', false), 1400 + Math.random() * 1200);
-    await wait(1100);
+    await wait(BOARD_LOOK_MS);
     if (!alive) return;
     if (leaves) toast(`${bot.name} left`);
     // Sometimes they ask to be friends after a good game.
