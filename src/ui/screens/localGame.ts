@@ -21,7 +21,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
   // #/play/ai/<level>  #/play/local
   const mode: 'ai' | 'local' = params[0] === 'ai' ? 'ai' : 'local';
   const bot = undefined as { name: string } | undefined;
-  const level: Difficulty = (['easy', 'medium', 'hard'].includes(params[1]) ? params[1] : 'easy') as Difficulty;
+  const level: Difficulty = (['easy', 'medium', 'hard', 'super'].includes(params[1]) ? params[1] : 'easy') as Difficulty;
   const vsComputer = mode !== 'local';
   // The game mode picked on the home screen: 4, 5 or 6 in a row.
   const gameMode = settings.mode;
@@ -40,7 +40,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
 
   const p = me();
   const youName = p ? p.username : 'You';
-  const robotFace = { easy: '🐣', medium: '🦊', hard: '🦁' }[level];
+  const robotFace = { easy: '🐣', medium: '🦊', hard: '🦁', super: '🐲' }[level];
   const them = vsComputer
     ? { face: robotFace, name: `${LEVEL_LABEL[level]} Robot`, sub: '' }
     : { face: '😺', name: 'Player 2', sub: '' };
@@ -155,8 +155,9 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
     view.setEnabled(false);
     cards.setActive(null);
     hint.textContent = '';
-    if (winner !== 0 && cells.length) view.highlight(cells);
     const youWon = vsComputer ? winner === human : winner !== 0;
+    // The tune plays once the connected coins have lit up.
+    const tuneIn = winner !== 0 && cells.length ? view.highlight(cells, youWon) : 0;
     if (winner !== 0) {
       // "you" is the left card: you vs the computer, or Player 1 on a shared phone.
       if (winner === human) score.you++;
@@ -164,7 +165,7 @@ export function localGameScreen(root: HTMLElement, params: string[]) {
     }
     cards.setMiddle(`${score.you} : ${score.them}`);
     drawStatus(winner === 0 ? "It's a draw!" : vsComputer ? (youWon ? 'You win! 🎉' : `${bot ? bot.name : 'Robot'} wins`) : `Player ${winner} wins! 🎉`);
-    play(winner === 0 ? 'draw' : youWon ? 'win' : 'lose');
+    play(winner === 0 ? 'draw' : youWon ? 'victory' : 'defeat', tuneIn);
     vibrate(youWon ? [40, 60, 40, 60, 120] : 200);
 
     let earning: Promise<void> = Promise.resolve();

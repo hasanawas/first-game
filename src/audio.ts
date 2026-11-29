@@ -49,13 +49,60 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType, vo
   o.stop(start + dur + 0.05);
 }
 
-export type Sfx = 'drop' | 'click' | 'win' | 'lose' | 'draw' | 'tick' | 'chat' | 'coins';
+export type Sfx = 'drop' | 'click' | 'win' | 'lose' | 'draw' | 'tick' | 'chat' | 'coins' | 'victory' | 'defeat';
 
-export function play(s: Sfx) {
+/** A note that wobbles a little (vibrato), for the friendly "wah wah" after a loss. */
+function wobble(freq: number, start: number, dur: number, vol: number, depth = 6) {
+  const c = ac();
+  if (!c || !master) return;
+  const o = c.createOscillator();
+  const lfo = c.createOscillator();
+  const lfoGain = c.createGain();
+  const g = c.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(freq, start);
+  lfo.frequency.setValueAtTime(5.5, start);
+  lfoGain.gain.setValueAtTime(depth, start);
+  lfo.connect(lfoGain).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(vol, start + 0.04);
+  g.gain.setValueAtTime(vol, start + dur * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  o.connect(g).connect(master);
+  o.start(start);
+  lfo.start(start);
+  o.stop(start + dur + 0.05);
+  lfo.stop(start + dur + 0.05);
+}
+
+/** How long the coin-by-coin chime takes for a line of `n` coins (seconds). */
+export const chainTime = (n: number) => n * 0.12;
+
+/**
+ * One chime per connected coin as it lights up. happy: bright notes going up (you won).
+ * Otherwise soft, low notes (the other player connected their coins).
+ */
+export function chimeChain(n: number, happy: boolean) {
   if (!settings.sound) return;
   const c = ac();
   if (!c) return;
   const t = c.currentTime;
+  const up = [523, 587, 659, 784, 880, 1047, 1175];
+  const low = [330, 311, 294, 277, 262, 247, 233];
+  for (let k = 0; k < n; k++) {
+    const at = t + chainTime(k);
+    if (happy) {
+      tone(up[k % up.length], at, 0.22, 'triangle', 0.22);
+      tone(up[k % up.length] * 2, at, 0.12, 'sine', 0.06); // little sparkle on top
+    } else tone(low[k % low.length], at, 0.18, 'sine', 0.14);
+  }
+}
+
+export function play(s: Sfx, delay = 0) {
+  if (!settings.sound) return;
+  const c = ac();
+  if (!c) return;
+  const t = c.currentTime + delay;
   switch (s) {
     case 'drop':
       tone(520, t, 0.12, 'triangle', 0.35, undefined, 180);
@@ -80,6 +127,20 @@ export function play(s: Sfx) {
       break;
     case 'lose':
       [392, 330, 262].forEach((f, i) => tone(f, t + i * 0.16, 0.3, 'sawtooth', 0.12));
+      break;
+    case 'victory': {
+      // A short fanfare: a quick run up, then a big bright chord, with sparkles.
+      [523, 659, 784].forEach((f, i) => tone(f, t + i * 0.09, 0.16, 'square', 0.07));
+      [523, 659, 784, 1047].forEach((f) => tone(f, t + 0.3, 0.9, 'triangle', 0.16));
+      tone(262, t + 0.3, 0.9, 'sine', 0.2);
+      [2093, 2637, 3136, 2637, 3520].forEach((f, i) => tone(f, t + 0.45 + i * 0.08, 0.12, 'sine', 0.05));
+      break;
+    }
+    case 'defeat':
+      // A friendly "wah wah wah wahhh", not a harsh buzz.
+      [392, 370, 349].forEach((f, i) => wobble(f, t + i * 0.32, 0.3, 0.16, 0));
+      wobble(330, t + 0.96, 0.9, 0.16, 7);
+      tone(165, t + 0.96, 0.9, 'sine', 0.12);
       break;
     case 'draw':
       [440, 440].forEach((f, i) => tone(f, t + i * 0.18, 0.2, 'triangle', 0.2));

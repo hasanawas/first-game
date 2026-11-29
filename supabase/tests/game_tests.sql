@@ -126,6 +126,20 @@ begin
   perform pg_temp.check(g.status = 'finished' and g.winner = 2 and g.end_reason = 'timeout', 'time up: the other player wins');
 end $$;
 
+\echo '- super hard robot wins pay 10'
+do $$
+declare sid uuid; res jsonb;
+begin
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  sid := start_ai_game('super', 1::smallint);
+  reset role;
+  update ai_sessions set created_at = now() - interval '1 minute' where id = sid;
+  set role authenticated;
+  res := claim_ai_win(sid, array[0, 8, 1, 8, 2, 8, 3, 7, 4]);
+  perform pg_temp.check((res ->> 'reward')::int = 10, 'super hard win pays 10');
+  reset role;
+end $$;
+
 \echo '- practice wins vs computer pay diamonds once, only for real wins'
 do $$
 declare sid uuid; res jsonb; before int;

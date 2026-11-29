@@ -284,8 +284,13 @@ input:focus { border-color: var(--purple); }
 @keyframes fall { from { transform: translateY(calc(var(--fall) * -100% - var(--fall) * 20%)); } }
 @keyframes land { 0% { transform: translateY(0) scale(1.15, .82); } 40% { transform: translateY(-14%) scale(.95, 1.06); } 70% { transform: translateY(0) scale(1.03, .97); } 100% { transform: none; } }
 .board.done .coin:not(.win) { opacity: .7; transition: opacity .5s; }
-.coin.win { animation: win-glow .6s ease-in-out infinite alternate; box-shadow: 0 0 0 4px #fff, 0 0 22px 6px #fff; z-index: 3; }
-@keyframes win-glow { to { transform: scale(1.14); } }
+.coin.win {
+  /* Each connected coin pops in turn (with its chime), then they all keep glowing. */
+  animation: win-pop .4s cubic-bezier(.3, 1.8, .5, 1) var(--pop-delay, 0s) both, win-glow .6s ease-in-out calc(var(--pop-delay, 0s) + .4s) infinite alternate;
+  box-shadow: 0 0 0 4px #fff, 0 0 22px 6px #fff; z-index: 3;
+}
+@keyframes win-pop { 0% { transform: scale(1); } 50% { transform: scale(1.35); } 100% { transform: scale(1.14); } }
+@keyframes win-glow { from { transform: scale(1.14); } to { transform: scale(1); } }
 
 /* The coin waiting above the board on your turn */
 .drop-coin {
@@ -1050,3 +1055,6 @@ body.in-game .screen { padding-top: calc(env(safe-area-inset-top) + 10px); paddi
 
 /* The guide at start-up covers the home screen completely, so it comes before it. */
 .guide-wrap.startup { background: var(--cream); animation: none; }
+
+/* Super Hard robot button: dark wood brown. */
+.big-btn.red { --c: #4a2a1c; --cd: #2b1810; color: var(--cream2); }

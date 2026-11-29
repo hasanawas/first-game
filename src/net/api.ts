@@ -259,7 +259,7 @@ export interface LeaderRow {
 export const leaderboard = async (period: 'all' | 'month' | 'week') => (await rpc<LeaderRow[] | null>('get_leaderboard', { period })) ?? [];
 
 export async function economy(): Promise<{ pvp_entry: number; pvp_prize: number; ai_reward: Record<string, number>; turn_seconds: number }> {
-  const fallback = { pvp_entry: 10, pvp_prize: 20, ai_reward: { easy: 2, medium: 4, hard: 6 }, turn_seconds: 20 };
+  const fallback = { pvp_entry: 10, pvp_prize: 20, ai_reward: { easy: 2, medium: 4, hard: 6, super: 10 }, turn_seconds: 20 };
   if (!sb) return fallback;
   const { data } = await sb.from('app_config').select('value').eq('key', 'economy').maybeSingle();
   return (data?.value as any) ?? fallback;
