@@ -237,8 +237,9 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     countdown.stop();
     view.setEnabled(false);
     cards?.setActive(null);
-    if (winner !== 0 && cells.length) view.highlight(cells);
     const won = winner === human;
+    // The tune plays once the connected coins have lit up.
+    const tuneAt = performance.now() + (winner !== 0 && cells.length ? view.highlight(cells, won) : 0) * 1000;
     status.textContent = winner === 0 ? "It's a draw!" : won ? 'You win! 🎉' : `${bot.name} wins`;
     let result: Awaited<ReturnType<typeof api.finishBotMatch>> | null = null;
     try {
@@ -251,7 +252,7 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     matchId = null;
     recordBotResult(bot.id, left || timedOut ? true : winner === 0 ? null : winner !== human);
     if (left || !alive) return;
-    play(winner === 0 ? 'draw' : won ? 'win' : 'lose');
+    play(winner === 0 ? 'draw' : won ? 'victory' : 'defeat', Math.max(0, tuneAt - performance.now()) / 1000);
     vibrate(won ? [40, 60, 40, 60, 120] : 200);
     maybeReact(0.8, won ? ['Good game!', '👏', '😮', 'Wow!'] : winner === 0 ? ['Good game!', '🤝'] : ['Good game!', '😎', '🎉']);
     // After a loss some players just leave; others want a rematch.

@@ -135,6 +135,7 @@ export function practiceScreen(root: HTMLElement) {
         bigBtn('🐣', 'Easy', `${LEVEL_STARS.easy}  Win +2 💎`, '', () => go('/play/ai/easy')),
         bigBtn('🦊', 'Medium', `${LEVEL_STARS.medium}  Win +4 💎`, 'pink', () => go('/play/ai/medium')),
         bigBtn('🦁', 'Hard', `${LEVEL_STARS.hard}  Win +6 💎`, 'purple', () => go('/play/ai/hard')),
+        bigBtn('🐲', 'Super Hard', `${LEVEL_STARS.super}  Win +10 💎`, 'red', () => go('/play/ai/super')),
       ),
       !p && online ? h('div', { class: 'note' }, 'Sign in to collect your 💎 diamonds.') : null,
       backBtn('/'),

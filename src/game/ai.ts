@@ -1,14 +1,15 @@
-// Computer opponent. Three levels:
+// Computer opponent. Four levels:
 //  - easy:   mostly random, sometimes notices a win or a block.
 //  - medium: looks 4 moves ahead, occasionally makes a casual move.
 //  - hard:   looks as far ahead as it can in ~0.8s with alpha-beta search.
+//  - super:  thinks 3 times longer and remembers positions it already worked out, so it sees much further ahead.
 //
 // "Looking ahead" = minimax: try every move, assume the opponent replies with their best move,
 // and so on, then score the final positions with a simple heuristic.
 
 import { Board, COLS, ROWS, WIN, Player, idx, dropRow, validColumns, winAt, other, setMode, modeOfBoard } from './board';
 
-export type Difficulty = 'easy' | 'medium' | 'hard';
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'super';
 
 // Try middle columns first: they are usually better, which makes alpha-beta prune much more.
 // Try middle columns first (worked out again whenever the mode changes).
@@ -154,6 +155,117 @@ function bestMove(board: Board, player: Player, maxDepth: number, timeMs: number
   return col;
 }
 
+// ---------------------------------------------------------------------
+// Super Hard: the same idea as Hard, but it remembers positions it has already
+// worked out (a "transposition table") and tries the best move from last time first.
+// That lets it look several moves further ahead in the same time.
+// ---------------------------------------------------------------------
+let ZOB: Int32Array[] = []; // [player][cell] random numbers, two 32-bit halves per cell
+let zobKey = '';
+function prepareZobrist() {
+  const key = `${COLS}x${ROWS}`;
+  if (key === zobKey) return;
+  zobKey = key;
+  let seed = 0x2545f491;
+  const rnd = () => {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    return seed | 0;
+  };
+  ZOB = [new Int32Array(0), new Int32Array(ROWS * COLS * 2), new Int32Array(ROWS * COLS * 2)];
+  for (const p of [1, 2]) for (let i = 0; i < ROWS * COLS * 2; i++) ZOB[p][i] = rnd();
+}
+
+interface Entry { depth: number; value: number; flag: 0 | 1 | 2; best: number } // flag 0 exact, 1 lower, 2 upper
+
+function superMove(board: Board, player: Player, timeMs: number): number {
+  prepareZobrist();
+  const work = board.slice();
+  const deadline = Date.now() + timeMs;
+  const table = new Map<number, Entry>();
+  let h1 = 0, h2 = 0;
+  for (let i = 0; i < work.length; i++) if (work[i]) { h1 ^= ZOB[work[i]][i * 2]; h2 ^= ZOB[work[i]][i * 2 + 1]; }
+  const counter = { n: 0 };
+  const key = () => h1 * 1048576 + (h2 & 0xfffff); // stays a safe whole number
+
+  function search(depth: number, alpha: number, beta: number, pl: Player, movesLeft: number): number {
+    if ((++counter.n & 1023) === 0 && Date.now() > deadline) throw new Timeout();
+    if (movesLeft === 0) return 0;
+    if (depth === 0) return evaluate(work, pl);
+    const k = key() ^ (pl === 2 ? 1 : 0);
+    const e = table.get(k);
+    const alpha0 = alpha;
+    if (e && e.depth >= depth) {
+      if (e.flag === 0) return e.value;
+      if (e.flag === 1 && e.value > alpha) alpha = e.value;
+      else if (e.flag === 2 && e.value < beta) beta = e.value;
+      if (alpha >= beta) return e.value;
+    }
+    const order = e && e.best >= 0 ? [e.best, ...ORDER.filter((c) => c !== e.best)] : ORDER;
+    let best = -Infinity;
+    let bestCol = -1;
+    for (const c of order) {
+      const r = dropRow(work, c);
+      if (r === -1) continue;
+      const i = idx(r, c);
+      work[i] = pl;
+      let val: number;
+      if (winAt(work, r, c)) val = WIN_SCORE + depth;
+      else {
+        h1 ^= ZOB[pl][i * 2]; h2 ^= ZOB[pl][i * 2 + 1];
+        try {
+          val = -search(depth - 1, -beta, -alpha, other(pl), movesLeft - 1);
+        } finally {
+          h1 ^= ZOB[pl][i * 2]; h2 ^= ZOB[pl][i * 2 + 1];
+        }
+      }
+      work[i] = 0;
+      if (val > best) { best = val; bestCol = c; }
+      if (best > alpha) alpha = best;
+      if (alpha >= beta) break;
+    }
+    if (table.size > 1_500_000) table.clear(); // keep memory use small on phones
+    table.set(k, { depth, value: best, flag: best <= alpha0 ? 2 : best >= beta ? 1 : 0, best: bestCol });
+    return best;
+  }
+
+  const movesLeft = work.filter((v) => v === 0).length;
+  let col = validColumns(work)[0];
+  for (let d = 1; d <= movesLeft; d++) {
+    try {
+      // Root: search each move fully so we know which one is best.
+      const e = table.get(key() ^ (player === 2 ? 1 : 0));
+      const order = e && e.best >= 0 ? [e.best, ...ORDER.filter((c) => c !== e.best)] : ORDER;
+      let best = -Infinity, bestCol = -1, alpha = -Infinity;
+      for (const c of order) {
+        const r = dropRow(work, c);
+        if (r === -1) continue;
+        const i = idx(r, c);
+        work[i] = player;
+        let val: number;
+        if (winAt(work, r, c)) val = WIN_SCORE + d;
+        else {
+          h1 ^= ZOB[player][i * 2]; h2 ^= ZOB[player][i * 2 + 1];
+          try {
+            val = -search(d - 1, -Infinity, -alpha, other(player), movesLeft - 1);
+          } finally {
+            h1 ^= ZOB[player][i * 2]; h2 ^= ZOB[player][i * 2 + 1];
+          }
+        }
+        work[i] = 0;
+        if (val > best) { best = val; bestCol = c; }
+        if (best > alpha) alpha = best;
+      }
+      col = bestCol;
+      table.set(key() ^ (player === 2 ? 1 : 0), { depth: d, value: best, flag: 0, best: bestCol });
+      if (best >= WIN_SCORE) break;
+    } catch (err) {
+      if (err instanceof Timeout) break;
+      throw err;
+    }
+  }
+  return col;
+}
+
 /** Pick a column for `player`. `rng` is injectable so tests are repeatable. */
 export function chooseMove(board: Board, player: Player, level: Difficulty, rng: Rng = Math.random, hardMs = 800): number {
   setMode(modeOfBoard(board));
@@ -180,5 +292,6 @@ export function chooseMove(board: Board, player: Player, level: Difficulty, rng:
     return bestMove(work, player, 4, 300);
   }
 
+  if (level === 'super') return superMove(work, player, hardMs * 3);
   return bestMove(work, player, ROWS * COLS, hardMs);
 }

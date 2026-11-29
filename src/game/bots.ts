@@ -226,5 +226,5 @@ export function botFriends(): Record<string, 'in' | 'out' | 'yes'> {
 }
 export const askBotFriend = (bot: Bot) => setBotFriend(bot.id, `out:${Date.now()}`);
 
-export const LEVEL_LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-export const LEVEL_STARS: Record<Difficulty, string> = { easy: '⭐', medium: '⭐⭐', hard: '⭐⭐⭐' };
+export const LEVEL_LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', super: 'Super Hard' };
+export const LEVEL_STARS: Record<Difficulty, string> = { easy: '⭐', medium: '⭐⭐', hard: '⭐⭐⭐', super: '⭐⭐⭐⭐' };

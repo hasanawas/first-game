@@ -65,7 +65,7 @@ export interface ResultOpts {
 
 /** Shows the end-of-game card. Resolves 'again' or 'home'. */
 /** How long the finished board stays on screen before the result card, so players can look at it. */
-export const BOARD_LOOK_MS = 3000;
+export const BOARD_LOOK_MS = 3500;
 
 export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
   if (o.win) confetti();

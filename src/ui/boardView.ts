@@ -2,6 +2,7 @@
 // On your turn a coin floats above the board and follows your finger.
 import { Board, COLS, ROWS, idx, Player, dropRow } from '../game/board';
 import { h } from './dom';
+import { chainTime, chimeChain } from '../audio';
 
 export class BoardView {
   el: HTMLElement; // wrapper: ghost coin + board
@@ -149,15 +150,28 @@ export class BoardView {
     this.ghost.className = `drop-coin p${this.turn} d-${looks[this.turn]}`;
   }
 
-  highlight(cells: number[]) {
-    cells.forEach((i, n) => {
-      const c = this.cells[i].firstElementChild as HTMLElement | null;
-      if (c) {
-        c.style.animationDelay = `${n * 0.08}s`;
-        c.classList.add('win');
-      }
-    });
-    this.board_el.classList.add('done');
+  /**
+   * Light up the connected coins one by one, with a chime for each, once the last coin has landed.
+   * happy: the player on this phone won. Returns the seconds until the last coin has lit up,
+   * so the win or lose tune can follow straight after.
+   */
+  highlight(cells: number[], happy = true): number {
+    // Go along the line in order, so the chime climbs from one end to the other.
+    const line = [...cells].sort((a, b) => a - b);
+    const wait = Math.max(0, this.dropEnds - performance.now()) + 450; // fall + bounce
+    window.setTimeout(() => {
+      line.forEach((i, n) => {
+        const c = this.cells[i].firstElementChild as HTMLElement | null;
+        if (c) {
+          c.classList.remove('falling');
+          c.style.setProperty('--pop-delay', `${chainTime(n)}s`);
+          c.classList.add('win');
+        }
+      });
+      chimeChain(line.length, happy);
+      this.board_el.classList.add('done');
+    }, wait);
+    return wait / 1000 + chainTime(line.length) + 0.1;
   }
 
   reset() {

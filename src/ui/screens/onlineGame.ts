@@ -151,10 +151,11 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
     view.setEnabled(false);
     cards?.setActive(null);
     leaveBtn.textContent = '🏠 Home';
-    if (g.win_cells) view.highlight(g.win_cells);
-    if (announced) return;
+    if (announced) return; // already lit up and played
     announced = true;
     const won = g.winner === mine;
+    // The tune plays once the connected coins have lit up.
+    const tuneIn = g.win_cells ? view.highlight(g.win_cells, won) : 0;
     const draw = g.winner === 0;
     const why: Record<string, string> = {
       left: won ? 'The other player left.' : 'You left the game.',
@@ -162,7 +163,7 @@ export function onlineGameScreen(root: HTMLElement, params: string[]) {
       abandoned: won ? 'The other player went away.' : 'You were away too long.',
     };
     status.textContent = draw ? "It's a draw!" : won ? 'You win! 🎉' : 'You lose';
-    play(draw ? 'draw' : won ? 'win' : 'lose');
+    play(draw ? 'draw' : won ? 'victory' : 'defeat', tuneIn);
     vibrate(won ? [40, 60, 40, 60, 120] : 200);
     api.refreshProfile();
     await new Promise((r) => setTimeout(r, BOARD_LOOK_MS));
