@@ -31,11 +31,23 @@
       @keyframes sp-drop { from { opacity: 0; transform: translateY(-60px) scale(.6); } }
       @keyframes sp-rise { from { opacity: 0; transform: translateY(60px) scale(.6); } }
       #splash .sp-bar { margin-top: 30px; width: 180px; height: 12px; border-radius: 8px; background: #142a57; border: 2px solid #e8b124; overflow: hidden; animation: sp-fade .3s 1.6s both; }
-      #splash .sp-bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #b8312b 0 10px, #e8b124 10px 20px); animation: sp-load 2.3s 1.6s linear forwards; }
+      /* The bar grows with transform (smooth on phones), and its stripes keep moving even while it waits. */
+      #splash .sp-bar i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left center; will-change: transform;
+        background: repeating-linear-gradient(-45deg, #b8312b 0 8px, #e8b124 8px 16px); background-size: 200% 100%;
+        animation: sp-load 2.3s 1.6s both, sp-stripes .6s linear infinite; }
+      @keyframes sp-stripes { to { background-position: -22.6px 0; } }
       #splash .sp-tip { margin-top: 10px; font: 600 15px system-ui, sans-serif; color: #fbf4e4cc; animation: sp-fade .3s 1.7s both; }
       @keyframes sp-fade { from { opacity: 0; } }
-      /* Fills in steps with short pauses, like a real load. */
-      @keyframes sp-load { 0% { width: 0; } 14% { width: 22%; } 30% { width: 22%; } 42% { width: 51%; } 55% { width: 51%; } 63% { width: 64%; } 76% { width: 64%; } 92% { width: 100%; } 100% { width: 100%; } }
+      /* Fills in steps like a real load: it glides, eases into a short rest, then carries on. */
+      @keyframes sp-load {
+        0% { transform: scaleX(0); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+        24% { transform: scaleX(.3); animation-timing-function: linear; }
+        34% { transform: scaleX(.33); animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+        58% { transform: scaleX(.64); animation-timing-function: linear; }
+        68% { transform: scaleX(.67); animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
+        96% { transform: scaleX(1); }
+        100% { transform: scaleX(1); }
+      }
       @media (prefers-reduced-motion: reduce) { #splash * { animation-duration: .01s !important; animation-delay: 0s !important; } }
     </style>
   </head>
