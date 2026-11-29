@@ -10,3 +10,9 @@ export const WEB_URL: string = import.meta.env.VITE_PUBLIC_URL || 'https://hasan
 export function shareBase(): string {
   return isNativeApp ? WEB_URL : `${location.origin}${location.pathname}`;
 }
+
+/**
+ * Where the "Get the Android app" button in Settings sends people.
+ * For now it downloads the test APK; change it to the Play Store link once the app is published there.
+ */
+export const APP_DOWNLOAD_URL = 'https://github.com/hasanawas/first-game/releases/download/apk-latest/coin-clash.apk';
