@@ -13,7 +13,7 @@ import { askComputer } from '../../game/aiClient';
 import { resultFriend } from '../profile';
 import { botById, botNearLevel, faceFor, recordBotResult, botFriends, setBotFriend, Bot } from '../../game/bots';
 import { CHAT_EMOJIS } from '../../game/chat';
-import { chatButton } from '../chatButton';
+import { chatButton, emojiRow } from '../chatButton';
 import { levelForXp } from '../../game/progress';
 import { boardLooks } from '../../game/coins';
 import { play, vibrate } from '../../audio';
@@ -63,9 +63,10 @@ export function botGameScreen(root: HTMLElement, params: string[]) {
     h(
       'div',
       { class: 'game online' },
-      cardsSlot,
-      h('div', { class: 'status-row' }, buddy.el, status),
-      h('div', { class: 'board-area', style: { position: 'relative' } }, view.el, bubbles),
+      // Chat bubbles pop up under the player cards, never on top of the board.
+      h('div', { class: 'game-top' }, cardsSlot, h('div', { class: 'status-row' }, buddy.el, status), bubbles),
+      h('div', { class: 'board-area' }, view.el),
+      emojiRow((b, k) => say(b, k, true)),
       h('div', { class: 'game-actions' }, h('button', { class: 'btn ghost', onclick: leave }, '🏳️ Leave'), chatButton((b, k) => say(b, k, true))),
     ),
   );
