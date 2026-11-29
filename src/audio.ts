@@ -149,8 +149,8 @@ export function play(s: Sfx, delay = 0) {
 }
 
 /**
- * The start-up logo's sound: a coin rolling in fast, slowing down, a little hop,
- * then a bright "ching" as it lands. `at` is how far into the logo animation we are
+ * The start-up logo's sound (about 3 seconds): a coin rolling in, slowing down,
+ * then a long, shiny "ching" as it settles. `at` is how far into the logo animation we are
  * (seconds), so the sound lines up even if the app took a moment to load.
  * Browsers only allow sound before the first tap inside the app, not on a web page,
  * so on the website it plays only if sound is already allowed.
@@ -169,43 +169,53 @@ export function playIntro(at: number) {
   }
   const t0 = c.currentTime - at; // when the logo animation started
   const when = (s: number) => t0 + s;
-  // Rolling: quick metal ticks that slow down as the coin arrives (0 - 0.85 s).
+  const now = c.currentTime;
+  // Rolling: metal clinks that slow down as the coin arrives (0 - 1 s), over a soft rumble.
   let s = 0.02;
-  let gap = 0.035;
-  while (s < 0.82) {
-    if (when(s) > c.currentTime) tone(1800 + Math.random() * 500, when(s), 0.03, 'triangle', 0.05 + s * 0.06);
+  let gap = 0.045;
+  while (s < 1.0) {
+    if (when(s) > now) clink(2400 + s * 300, when(s), 0.05 + s * 0.05, 0.08);
     s += gap;
-    gap *= 1.07;
+    gap *= 1.09;
   }
-  // A soft rumble under the ticks.
-  const roll = c.createBufferSource();
-  roll.buffer = c.createBuffer(1, Math.floor(c.sampleRate * 0.85), c.sampleRate);
-  const rd = roll.buffer.getChannelData(0);
-  for (let i = 0; i < rd.length; i++) rd[i] = Math.random() * 2 - 1;
-  const lp = c.createBiquadFilter();
-  lp.type = 'bandpass';
-  lp.frequency.value = 900;
-  lp.Q.value = 0.8;
-  const rg = c.createGain();
-  const startRoll = Math.max(c.currentTime, when(0));
-  rg.gain.setValueAtTime(0.0001, startRoll);
-  rg.gain.exponentialRampToValueAtTime(0.06, startRoll + 0.25);
-  rg.gain.exponentialRampToValueAtTime(0.0001, Math.max(startRoll + 0.3, when(0.86)));
-  roll.connect(lp).connect(rg).connect(master);
-  if (when(0.85) > c.currentTime) roll.start(startRoll);
-  // Lands and wobbles (0.85 s), hops (1.0 s) and lands with a bright "ching" (1.3 s).
-  if (when(0.85) > c.currentTime) tone(520, when(0.85), 0.08, 'triangle', 0.18, undefined, 300);
-  if (when(0.9) > c.currentTime) tone(300, when(0.9), 0.25, 'sine', 0.12, undefined, 600);
-  const ching = when(1.28);
-  if (ching > c.currentTime - 0.05) {
-    const at2 = Math.max(ching, c.currentTime);
-    // Metal coins ring with several bright, slightly out-of-tune overtones.
-    [[2093, 0.16, 1.1], [3140, 0.1, 0.9], [4410, 0.07, 0.7], [5600, 0.04, 0.5], [1046, 0.06, 0.6]].forEach(([f, v, d]) =>
-      tone(f, at2, d, 'sine', v),
-    );
-    // A little sparkle as COIN CLASH lands.
-    [2637, 3136, 3951, 4699].forEach((f, i) => tone(f, at2 + 0.12 + i * 0.06, 0.18, 'sine', 0.035));
-  }
+  if (when(1.0) > now) noiseBurst(Math.max(now, when(0)), Math.max(0.1, when(1.0) - Math.max(now, when(0))), 0.05, 900, 0.8);
+  // Then it settles with a long, shiny "ching" that rings out to about 3 seconds.
+  if (when(1.1) > now - 0.05) coinRing(2093, Math.max(now, when(1.1)), 0.17, 3.25);
+}
+
+/** A short burst of filtered noise (the scrape of metal, or a rumble). */
+function noiseBurst(start: number, dur: number, vol: number, freq: number, q: number) {
+  const c = ac();
+  if (!c || !master) return;
+  const src = c.createBufferSource();
+  src.buffer = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * dur)), c.sampleRate);
+  const d = src.buffer.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = freq;
+  bp.Q.value = q;
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, start);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  src.connect(bp).connect(g).connect(master);
+  src.start(start);
+}
+
+/** One quick metal coin tap: out-of-tune overtones that fade fast, plus a tiny click. */
+function clink(freq: number, start: number, vol: number, ring: number) {
+  noiseBurst(start, 0.02, vol * 0.8, freq * 1.5, 2);
+  [[1, 1, 1], [1.47, 0.6, 0.8], [2.09, 0.45, 0.6], [2.56, 0.3, 0.5], [3.21, 0.2, 0.35]].forEach(([r, v, d]) =>
+    tone(freq * r, start, ring * d, 'sine', vol * v),
+  );
+}
+
+/** A coin ringing out for a long time (the final "ching"). */
+function coinRing(freq: number, start: number, vol: number, ring: number) {
+  noiseBurst(start, 0.03, vol, freq * 1.4, 1.5);
+  [[1, 1, 1], [1.003, 0.5, 0.95], [1.47, 0.5, 0.7], [2.09, 0.4, 0.5], [2.56, 0.25, 0.35], [3.21, 0.15, 0.25]].forEach(([r, v, d]) =>
+    tone(freq * r, start, ring * d, 'sine', vol * v),
+  );
 }
 
 export function vibrate(pattern: number | number[]) {
