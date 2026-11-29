@@ -64,6 +64,9 @@ export interface ResultOpts {
 }
 
 /** Shows the end-of-game card. Resolves 'again' or 'home'. */
+/** How long the finished board stays on screen before the result card, so players can look at it. */
+export const BOARD_LOOK_MS = 3000;
+
 export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
   if (o.win) confetti();
   return new Promise((resolve) => {
@@ -89,8 +92,11 @@ export function showResult(o: ResultOpts): Promise<'again' | 'home'> {
           { class: 'actions' },
           h('button', { class: 'big-btn green', onclick: () => done('again') }, h('span', { class: 'ico' }, '🔄'), h('span', {}, h('b', {}, o.again ?? 'Play again'))),
           h('button', { class: 'btn ghost', onclick: () => done('home') }, '🏠 Home'),
+          // Hide the card for a while to look at the finished board again.
+          h('button', { class: 'btn ghost', onclick: () => wrap.classList.add('peek') }, '👀 Board'),
         ),
       ),
+      h('button', { class: 'btn primary peek-back', onclick: () => wrap.classList.remove('peek') }, '🏆 Back to result'),
     );
     (wrap as any).setReward = (r: string) => {
       rewardEl.textContent = r;

@@ -120,7 +120,8 @@ export class BoardView {
         const row = Math.floor(i / COLS);
         const coin = h('div', { class: `coin p${board[i]} d-${this.looks[board[i] as Player]}` });
         if (animate) {
-          const dur = 0.22 + (ROWS - row) * 0.055;
+          // Like a real coin: longer drops take longer, but it speeds up as it falls (gravity).
+          const dur = 0.32 + Math.sqrt(ROWS - row) * 0.19;
           coin.classList.add('falling');
           coin.style.setProperty('--fall', String(ROWS - row + 0.6));
           coin.style.setProperty('--dur', `${dur}s`);
