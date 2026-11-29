@@ -16,3 +16,6 @@ export function shareBase(): string {
  * For now it downloads the test APK; change it to the Play Store link once the app is published there.
  */
 export const APP_DOWNLOAD_URL = 'https://github.com/hasanawas/first-game/releases/download/apk-latest/coin-clash.apk';
+
+/** The privacy policy page (public/privacy.html), also linked from the Google Play listing. */
+export const PRIVACY_URL = `${WEB_URL}privacy.html`;

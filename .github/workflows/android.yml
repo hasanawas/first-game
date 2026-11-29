@@ -47,6 +47,15 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../coin-clash.apk
+      - name: Check the Google Play bundle builds (with a throwaway key)
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: |
+          keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/check.jks" -alias upload \
+            -storepass checkonly -keypass checkonly -keyalg RSA -keysize 2048 -validity 1 -dname "CN=check"
+          RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/check.jks" RELEASE_KEYSTORE_PASSWORD=checkonly \
+            ./gradlew bundleRelease --no-daemon
+          ls -l app/build/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
         with:
           name: coin-clash-apk

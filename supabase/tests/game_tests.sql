@@ -360,3 +360,14 @@ begin
     if sqlerrm like 'TEST FAILED%' then raise; end if;
   end;
 end $$;
+
+\echo '- a player can delete their own account and everything linked to it'
+reset role;
+insert into auth.users (id, raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000dd', '{"username":"leaving"}');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000dd');
+select delete_my_account();
+reset role;
+select pg_temp.check(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000dd'), 'login deleted');
+select pg_temp.check(not exists (select 1 from profiles where username = 'leaving'), 'profile deleted');
+select pg_temp.check(exists (select 1 from profiles where username = 'Alice'), 'other players untouched');

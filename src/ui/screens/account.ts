@@ -1,4 +1,4 @@
-import { h, toast, errorText } from '../dom';
+import { h, toast, errorText, modal } from '../dom';
 import { go } from '../router';
 import * as api from '../../net/api';
 import { settings, saveSettings } from '../../settings';
@@ -8,7 +8,24 @@ import { checkDailyReward } from '../daily';
 import { bigBtn, backBtn } from './home';
 import { syncLobby } from '../lobby';
 import { showGuide } from '../guide';
-import { isNativeApp, APP_DOWNLOAD_URL } from '../../platform';
+import { isNativeApp, APP_DOWNLOAD_URL, PRIVACY_URL } from '../../platform';
+
+async function askDeleteAccount() {
+  const sure = await modal(
+    'Delete your account?',
+    'Your name, level, diamonds, coins, friends and scores will be gone forever. This cannot be undone.',
+    ['Keep my account', 'Delete forever'],
+  );
+  if (sure !== 1) return;
+  try {
+    await api.deleteAccount();
+    syncLobby();
+    toast('Your account was deleted. Bye! 👋');
+    go('/');
+  } catch (err) {
+    toast(errorText(err));
+  }
+}
 
 export function loginScreen(root: HTMLElement) {
   if (!api.online) return go('/');
@@ -123,7 +140,15 @@ export function settingsScreen(root: HTMLElement) {
         ? h('button', { class: 'btn', onclick: () => api.signOut().then(() => (syncLobby(), toast('Signed out'), go('/'))) }, 'Sign out')
         : api.online && bigBtn('🔑', 'Sign in', 'or make a new account', 'green', () => go('/login')),
       backBtn('/'),
-      h('p', { class: 'small center' }, 'Coin Clash v0.2'),
+      h(
+        'p',
+        { class: 'small center' },
+        'Coin Clash v0.2 · ',
+        h('a', { href: PRIVACY_URL, target: '_blank', rel: 'noopener' }, 'Privacy policy'),
+        // Google Play requires a way to delete the account from inside the app.
+        p && ' · ',
+        p && h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), askDeleteAccount()) }, 'Delete my account'),
+      ),
       // The voice recordings' licence (CC BY 4.0) asks for this credit.
       h('p', { class: 'small center credits' }, "Clinky's voice: made with Piper, from the LibriTTS dataset (CC BY 4.0)."),
     ),

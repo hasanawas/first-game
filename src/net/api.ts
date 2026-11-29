@@ -89,6 +89,8 @@ function friendly(msg: string): string {
     return 'Sign-up is not set up yet: the game owner must turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email).';
   if (/Could not find the function public\.(find_match|create_room|start_ai_game|start_bot_match)/i.test(msg))
     return 'Game modes are not switched on yet: the game owner must run 005_game_modes.sql in Supabase.';
+  if (/Could not find the function public\.delete_my_account/i.test(msg))
+    return 'Deleting accounts is not set up yet: the game owner must run 009_delete_account.sql in Supabase.';
   if (/Could not find the function public\.(buy_coin|use_coin)/i.test(msg))
     return 'The coin shop is not switched on yet: the game owner must run 004_five_in_a_row_and_coins.sql in Supabase.';
   return msg;
@@ -160,6 +162,12 @@ export async function signOut() {
   session = null;
   profile = null;
   emit();
+}
+
+/** Deletes the signed-in player's account and all their data, then signs out. */
+export async function deleteAccount() {
+  await rpc('delete_my_account');
+  await signOut();
 }
 
 // ---------------- Rewards ----------------
