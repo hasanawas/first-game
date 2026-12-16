@@ -207,29 +207,31 @@ GitHub builds a new app bundle (`coin-clash-aab-<number>`) every time a change i
 The **Send to Google Play closed test** workflow takes the newest one, unzips it and uploads
 it to your closed test, so your testers get the update. You run it by hand, when you choose.
 
-**One-time setup (about 20 minutes)**
+**One-time setup (about 15 minutes, no key file needed)**
 
-1. Open **https://console.cloud.google.com** (same Google account as Play Console). Accept
-   the terms if asked. Click the project picker at the top → **New project** → name
-   `coin-clash` → **Create**. Make sure `coin-clash` is selected at the top.
-2. In the top search bar type **Google Play Android Developer API** → open it → **Enable**.
-3. Menu (☰) → **IAM & Admin → Service accounts** → **+ Create service account**.
-   Name: `github-play-upload` → **Create and continue** → skip "Grant access" →
-   **Continue** → **Done**.
-4. Click the new service account → **Keys** tab → **Add key → Create new key → JSON →
-   Create**. A `.json` file downloads. Keep it private, like a password.
-   (If it says key creation is disabled by an organisation policy, tell Claude.)
-5. On the **Details** tab copy its **Email**
-   (like `github-play-upload@coin-clash-123456.iam.gserviceaccount.com`).
-6. Play Console → left menu **Users and permissions** (from the All apps home) →
-   **Invite new users** → paste that email → **App permissions** tab → **Add app** →
-   tick **Coin Clash** → **Apply** → tick **Release apps to testing tracks** →
-   **Apply** → **Invite user** → **Send invitation**. (No email needs accepting.)
-7. GitHub → **https://github.com/hasanawas/first-game/settings/secrets/actions** →
-   **New repository secret** → Name `PLAY_SERVICE_ACCOUNT_JSON` → open the `.json` file
-   with Notepad, copy **everything** and paste → **Add secret**. Then delete the `.json` file.
+1. Open **https://console.cloud.google.com** with the same Google account as Play Console.
+   Make sure your `coin-clash` project is selected at the top (create it with
+   **New project** if you haven't).
+2. Click the **Activate Cloud Shell** button (the `>_` icon, top right). A terminal opens at
+   the bottom. Click **Authorize** if asked.
+3. Paste this line and press Enter:
 
-New permissions can take up to a day to start working.
+   ```
+   curl -fsSL https://raw.githubusercontent.com/hasanawas/first-game/main/scripts/setup-play-keyless.sh | bash
+   ```
+
+   It takes 1 to 2 minutes and ends with two lines, `PLAY_WIF_PROVIDER = ...` and
+   `PLAY_SERVICE_ACCOUNT = ...`. Keep them.
+4. Play Console (All apps home) → **Users and permissions** → **Invite new users** → paste the
+   `PLAY_SERVICE_ACCOUNT` email → **App permissions** → **Add app** → **Coin Clash** →
+   **Apply** → tick **Release apps to testing tracks** → **Apply** → **Invite user** →
+   **Send invitation**.
+5. GitHub → **https://github.com/hasanawas/first-game/settings/variables/actions** →
+   **New repository variable** → Name `PLAY_WIF_PROVIDER`, Value: the long
+   `projects/...` text → **Add variable**. Again for `PLAY_SERVICE_ACCOUNT` with the email.
+   (These are not secrets: they only work from this repository.)
+
+New permissions can take a few hours (up to a day) to start working.
 
 **Each time you want to send a build to testers**
 
