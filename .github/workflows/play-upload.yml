@@ -1,0 +1,90 @@
+# Sends the newest Coin Clash app bundle to your Google Play closed test.
+#
+# How to use: Actions -> "Send to Google Play closed test" -> Run workflow.
+# It finds the newest successful "Google Play release" build, unzips its
+# coin-clash.aab and uploads it to the closed testing track, so your testers
+# get the update from Google Play.
+#
+# Needs the repository secret PLAY_SERVICE_ACCOUNT_JSON (see docs/GOOGLE_PLAY.md, Part 11).
+name: Send to Google Play closed test
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Play track name (your closed test track, or internal / production)'
+        required: true
+        default: 'CoinClash Closed Testing'
+      release_notes:
+        description: "What's new (shown to testers, optional)"
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read # to find and download the newest build
+
+concurrency:
+  group: play-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the Google Play key is set up
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_JSON" ]; then
+            echo "::error::The PLAY_SERVICE_ACCOUNT_JSON secret is missing. See docs/GOOGLE_PLAY.md, Part 11."
+            exit 1
+          fi
+
+      - name: Find the newest app bundle
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Newest successful run of the "Google Play release" workflow that has a bundle.
+          for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/play.yml/runs?status=success&per_page=20" --jq '.workflow_runs[].id'); do
+            name=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
+              --jq '[.artifacts[] | select(.expired == false and (.name | startswith("coin-clash-aab-")))][0].name // empty')
+            if [ -n "$name" ]; then
+              echo "run_id=$run" >> "$GITHUB_OUTPUT"
+              echo "name=$name" >> "$GITHUB_OUTPUT"
+              echo "Using $name from run https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+              exit 0
+            fi
+          done
+          echo "::error::No app bundle found. Run 'Google Play release' first, then try again."
+          exit 1
+
+      - name: Download and unzip the bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.find.outputs.name }}
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: bundle
+
+      - name: Write release notes
+        env:
+          NOTES: ${{ inputs.release_notes }}
+        run: |
+          mkdir -p whatsnew
+          printf '%s' "${NOTES:-A new version of Coin Clash is ready to test. Thank you for helping!}" > whatsnew/whatsnew-en-US
+          ls -l bundle
+
+      - name: Upload to Google Play
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: io.github.hasanawas.coinclash
+          releaseFiles: bundle/coin-clash.aab
+          track: ${{ inputs.track }}
+          status: completed
+          whatsNewDirectory: whatsnew
+
+      - name: Done
+        run: echo "::notice::${{ steps.find.outputs.name }} was sent to '${{ inputs.track }}'. Testers get it from Google Play within a few hours."
