@@ -185,7 +185,7 @@ Click **Save**.
    - taps **Become a tester**,
    - then taps **Download it on Google Play** and installs Coin Clash.
 6. Ask testers to open the game now and then over the 14 days. Fix anything they report.
-   (Every change merged on GitHub can go to them automatically: see Part 11.)
+   (New versions can be sent to them with one click: see Part 11.)
 
 ## Part 10: Apply for production and go live
 
@@ -201,36 +201,45 @@ Click **Save**.
 
 ---
 
-## Part 11 (optional): Let GitHub upload new versions for you
+## Part 11: One-click upload to your closed test
 
-After the **first** upload by hand (Part 9), GitHub can upload every new version to your
-testers automatically. All free.
+GitHub builds a new app bundle (`coin-clash-aab-<number>`) every time a change is merged.
+The **Send to Google Play closed test** workflow takes the newest one, unzips it and uploads
+it to your closed test, so your testers get the update. You run it by hand, when you choose.
 
-1. Open **https://console.cloud.google.com** (same Google account) → project picker at the
-   top → **New project** → name it `coin-clash` → **Create**.
-2. In the search bar type **Google Play Android Developer API** → open it → **Enable**.
-3. Menu → **IAM & Admin → Service accounts** → **Create service account**. Name:
-   `github-play-upload` → **Create and continue** → skip the roles → **Done**.
+**One-time setup (about 20 minutes)**
+
+1. Open **https://console.cloud.google.com** (same Google account as Play Console). Accept
+   the terms if asked. Click the project picker at the top → **New project** → name
+   `coin-clash` → **Create**. Make sure `coin-clash` is selected at the top.
+2. In the top search bar type **Google Play Android Developer API** → open it → **Enable**.
+3. Menu (☰) → **IAM & Admin → Service accounts** → **+ Create service account**.
+   Name: `github-play-upload` → **Create and continue** → skip "Grant access" →
+   **Continue** → **Done**.
 4. Click the new service account → **Keys** tab → **Add key → Create new key → JSON →
-   Create**. A `.json` file downloads. Keep it private.
-5. Copy the service account's email (looks like `github-play-upload@coin-clash-….iam.gserviceaccount.com`).
-6. Play Console → **Users and permissions** → **Invite new users** → paste that email →
-   **App permissions** → **Add app** → Coin Clash → tick **Release apps to testing tracks**
-   (and **Release to production…** only if you also want that) → **Apply** → **Invite user**.
+   Create**. A `.json` file downloads. Keep it private, like a password.
+   (If it says key creation is disabled by an organisation policy, tell Claude.)
+5. On the **Details** tab copy its **Email**
+   (like `github-play-upload@coin-clash-123456.iam.gserviceaccount.com`).
+6. Play Console → left menu **Users and permissions** (from the All apps home) →
+   **Invite new users** → paste that email → **App permissions** tab → **Add app** →
+   tick **Coin Clash** → **Apply** → tick **Release apps to testing tracks** →
+   **Apply** → **Invite user** → **Send invitation**. (No email needs accepting.)
 7. GitHub → **https://github.com/hasanawas/first-game/settings/secrets/actions** →
-   **New repository secret** → Name `PLAY_SERVICE_ACCOUNT_JSON` → paste the **whole**
-   contents of the `.json` file → **Add secret**. Then delete the `.json` file from your
-   Downloads.
+   **New repository secret** → Name `PLAY_SERVICE_ACCOUNT_JSON` → open the `.json` file
+   with Notepad, copy **everything** and paste → **Add secret**. Then delete the `.json` file.
 
-From then on, each merge to `main` uploads the new version to **closed testing** and your
-testers get the update. To send a version to everyone, either promote it in Play Console
-(**Production → Create new release → Add from library**) or run **Actions → Google Play
-release → Run workflow** with track `production`.
+New permissions can take up to a day to start working.
 
-Settings you can change (GitHub → Settings → Secrets and variables → Actions → **Variables**):
-- `PLAY_TRACK`: `internal`, `alpha` (closed testing, the default), `beta` or `production`.
-- `PLAY_RELEASE_STATUS`: `completed` (default). Use `draft` if Google ever says the app is
-  still a draft; then finish the release by hand in Play Console.
+**Each time you want to send a build to testers**
+
+1. Open **https://github.com/hasanawas/first-game/actions/workflows/play-upload.yml**
+2. **Run workflow** → keep the track `CoinClash Closed Testing` → optionally type what's new →
+   **Run workflow**.
+3. Wait for the green tick (about 1 minute). Testers get the update within a few hours.
+
+To make a fresh build first, run **Actions → Google Play release → Run workflow**, wait for
+its green tick, then run the upload. The upload always picks the newest build.
 
 ---
 

@@ -2,26 +2,19 @@
 #
 # - Every push to "main", or "Actions -> Google Play release -> Run workflow":
 #   builds coin-clash.aab and attaches it to the run under "Artifacts".
-# - If the PLAY_SERVICE_ACCOUNT_JSON secret is set, it also uploads the bundle to
-#   Google Play (closed testing track by default), so testers get the update.
+# - To send a build to your testers, run "Actions -> Send to Google Play closed test"
+#   (.github/workflows/play-upload.yml), which uploads the newest bundle built here.
 #
 # Needs these repository secrets (Settings -> Secrets and variables -> Actions):
 #   RELEASE_KEYSTORE_BASE64    your private upload key, as text
 #   RELEASE_KEYSTORE_PASSWORD  its password
-#   PLAY_SERVICE_ACCOUNT_JSON  (optional) lets GitHub upload to Google Play for you
-# Optional repository variables: PLAY_TRACK (default "alpha" = closed testing),
-# PLAY_RELEASE_STATUS (default "completed"). Full guide: docs/GOOGLE_PLAY.md
+# Full guide: docs/GOOGLE_PLAY.md
 name: Google Play release
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      track:
-        description: 'Play track: internal, alpha (closed testing), beta (open testing) or production'
-        required: false
-        default: ''
 
 permissions:
   contents: read
@@ -35,7 +28,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_KEY: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
-      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - name: Check the upload key is set up
         if: env.HAS_KEY != 'true'
@@ -83,12 +75,3 @@ jobs:
         with:
           name: coin-clash-aab-${{ github.run_number }}
           path: coin-clash.aab
-      - name: Upload to Google Play
-        if: env.HAS_KEY == 'true' && env.HAS_PLAY == 'true'
-        uses: r0adkll/upload-google-play@v1.1.3
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: io.github.hasanawas.coinclash
-          releaseFiles: coin-clash.aab
-          track: ${{ inputs.track || vars.PLAY_TRACK || 'alpha' }}
-          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
