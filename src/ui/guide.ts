@@ -1,6 +1,7 @@
 // "How to play": first a short animated video (Clinky explains each step on a
 // little board), then "Try it yourself": two easy moves on a practice board.
-// It opens by itself only once, the first time the game starts on a device.
+// It opens by itself only once, the first time the game starts on a device, and then
+// goes straight to the hands-on moves (no video). The How to button shows the full video.
 // After that it can be opened any time from the How to button.
 import { h } from './dom';
 import { speak, stopVoice, voiceOn, setVoiceOn } from './voice';
@@ -28,7 +29,7 @@ export function maybeShowGuide(): Promise<void> {
   } catch {
     /* private mode: it may show again next time, which is fine */
   }
-  return showGuide({ startup: true });
+  return showGuide({ startup: true, handsOn: true });
 }
 
 /** A tiny board that plays out little stories, and can be tapped in "try it". */
@@ -293,7 +294,7 @@ const SCENES: Scene[] = [
  * startup: shown by itself the first time the game starts, on a plain background
  * before the home screen. From the How to button it shows over the current screen.
  */
-export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
+export function showGuide(opts: { startup?: boolean; handsOn?: boolean } = {}): Promise<void> {
   document.querySelector('.guide-wrap')?.remove();
   return new Promise((resolve) => {
     let i = 0;
@@ -516,7 +517,10 @@ export function showGuide(opts: { startup?: boolean } = {}): Promise<void> {
     document.body.append(wrap);
     fitCard();
     sizeWatch.observe(card.querySelector('.guide-screen')!);
-    if (needTap) {
+    if (opts.handsOn) {
+      // First time in the app: skip the video and go straight to the hands-on moves.
+      tryIt();
+    } else if (needTap) {
       // Show the first scene still, behind the big Play button.
       go(0, true);
       demo.clear();
